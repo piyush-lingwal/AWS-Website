@@ -4,6 +4,7 @@
 // ============================================================
 
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import type { ApiResponse } from "@/types/certificate";
@@ -94,6 +95,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  await recordAudit(auth.session, {
+    action: "team_member.create",
+    resourceId: newMember?.id,
+    metadata: { name: newMember?.name },
+  });
   return NextResponse.json(
     { success: true, data: newMember, message: "Team member added successfully." } satisfies ApiResponse<TeamMemberRow>,
     { status: 201 }

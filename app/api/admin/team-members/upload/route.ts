@@ -6,6 +6,7 @@
 // ============================================================
 
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import path from "path";
@@ -90,6 +91,10 @@ export async function POST(request: NextRequest) {
             .getPublicUrl(storagePath);
 
           if (publicUrlData?.publicUrl) {
+            await recordAudit(auth.session, {
+              action: "team_member.photo_upload",
+              metadata: { source: "supabase", filename: safeFileName },
+            });
             return NextResponse.json({
               success: true,
               url: publicUrlData.publicUrl,
@@ -112,6 +117,10 @@ export async function POST(request: NextRequest) {
       const localFilePath = path.join(uploadDir, safeFileName);
       await fs.writeFile(localFilePath, buffer);
 
+      await recordAudit(auth.session, {
+        action: "team_member.photo_upload",
+        metadata: { source: "local", filename: safeFileName },
+      });
       return NextResponse.json({
         success: true,
         url: `/members/uploads/${safeFileName}`,

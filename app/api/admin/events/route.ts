@@ -4,6 +4,7 @@
 // ============================================================
 
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { isMissingColumnError, THEME_MIGRATION_HINT } from "@/lib/certificates/event-theme";
@@ -208,6 +209,11 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  await recordAudit(auth.session, {
+    action: "event.create",
+    resourceId: newEvent?.id,
+    metadata: { name: newEvent?.name ?? insertPayload.name, setAsActive: Boolean(body.setAsActive) },
+  });
   return NextResponse.json(
     { success: true, data: newEvent, message: "Event created successfully." } satisfies ApiResponse<DbEvent>,
     { status: 201 }

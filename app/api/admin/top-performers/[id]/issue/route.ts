@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { generateCertificateId } from "@/lib/certificates/id-generator";
 import { getAwardTitle } from "@/lib/certificates/award-title";
@@ -169,6 +170,11 @@ export async function POST(
       return errorResponse("The certificate could not be saved. No certificate was issued.", 500);
     }
 
+    await recordAudit(auth.session, {
+      action: "top_performer.issue",
+      resourceId: certificateId,
+      metadata: { participantName: topPerformer.full_name, eventName: event.name, awardTitle },
+    });
     return NextResponse.json({
       success: true,
       message: "Certificate of Excellence issued successfully.",

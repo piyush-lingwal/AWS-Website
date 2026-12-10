@@ -2,17 +2,13 @@
 
 import { useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Loader2, Upload, X } from "lucide-react";
-
-interface ImportRow {
-  rowNumber: number;
-  rank: string;
-  fullName: string;
-  email: string;
-  rollNo: string;
-  course: string;
-  status: "ready" | "error" | "already_added";
-  message: string;
-}
+import {
+  TOP_PERFORMER_FIELD_LABELS as FIELD_LABELS,
+  TOP_PERFORMER_MAX_FILE_BYTES as MAX_FILE_BYTES,
+  TOP_PERFORMER_MAX_ROWS as MAX_ROWS,
+  parseTopPerformerMatrix as parseMatrix,
+  type TopPerformerSheetRow as ImportRow,
+} from "@/lib/certificates/top-performer-sheet";
 
 interface ImportResult {
   rowNumber: number;
@@ -27,113 +23,6 @@ interface TopPerformerImportDialogProps {
   eventId?: string;
   existingEmails: string[];
   onImported: () => Promise<void>;
-}
-
-const MAX_FILE_BYTES = 2 * 1024 * 1024;
-const MAX_ROWS = 500;
-const HEADER_ALIASES: Record<string, keyof Pick<ImportRow, "rank" | "fullName" | "email" | "rollNo" | "course">> = {
-  rank: "rank",
-  position: "rank",
-  name: "fullName",
-  "student name": "fullName",
-  "full name": "fullName",
-  email: "email",
-  "e-mail": "email",
-  "email address": "email",
-  "roll no": "rollNo",
-  "roll no.": "rollNo",
-  "roll number": "rollNo",
-  "enrollment no": "rollNo",
-  "enrolment no": "rollNo",
-  course: "course",
-  branch: "course",
-  program: "course",
-};
-
-const FIELD_LABELS: Record<keyof Pick<ImportRow, "rank" | "fullName" | "email" | "rollNo" | "course">, string> = {
-  rank: "Rank",
-  fullName: "Name",
-  email: "Email",
-  rollNo: "Roll No",
-  course: "Course",
-};
-
-function normalizeHeader(value: unknown): string {
-  return String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-function cellText(value: unknown, limit: number): string {
-  return String(value ?? "").trim().slice(0, limit);
-}
-
-function validateRow(row: Omit<ImportRow, "status" | "message">, existingEmails: Set<string>, seenEmails: Set<string>): ImportRow {
-  const email = row.email.toLowerCase();
-  const validEmail = email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  if (validEmail && seenEmails.has(email)) {
-    return { ...row, status: "error", message: "Email is duplicated in this file." };
-  }
-  if (validEmail) seenEmails.add(email);
-
-  const rankValue = row.rank.trim();
-  const rank = Number(rankValue);
-  if (!rankValue || !Number.isSafeInteger(rank) || rank < 1 || rank > 2147483647) {
-    return { ...row, status: "error", message: "Rank must be a whole number >= 1." };
-  }
-  if (row.fullName.length < 2) {
-    return { ...row, status: "error", message: "Name must be at least 2 characters." };
-  }
-  if (!validEmail) {
-    return { ...row, status: "error", message: "Enter a valid email address." };
-  }
-  if (!row.rollNo) {
-    return { ...row, status: "error", message: "Roll No is required." };
-  }
-  if (!row.course) {
-    return { ...row, status: "error", message: "Course is required." };
-  }
-  if (existingEmails.has(email)) {
-    return { ...row, status: "already_added", message: "Already added to this event." };
-  }
-  return { ...row, status: "ready", message: "" };
-}
-
-function parseMatrix(matrix: unknown[][], existingEmails: Set<string>): ImportRow[] {
-  let headerIndex = -1;
-  let columns: Partial<Record<keyof Pick<ImportRow, "rank" | "fullName" | "email" | "rollNo" | "course">, number>> = {};
-  for (let i = 0; i < matrix.length; i += 1) {
-    const mapped: typeof columns = {};
-    (matrix[i] || []).forEach((value, columnIndex) => {
-      const key = HEADER_ALIASES[normalizeHeader(value)];
-      if (key && mapped[key] === undefined) mapped[key] = columnIndex;
-    });
-    if (["rank", "fullName", "email", "rollNo", "course"].every((key) => mapped[key as keyof typeof mapped] !== undefined)) {
-      headerIndex = i;
-      columns = mapped;
-      break;
-    }
-  }
-  if (headerIndex < 0) {
-    throw new Error("Could not find a header row. Include Rank, Name, Email, Roll No, and Course.");
-  }
-
-  const dataRows = matrix.slice(headerIndex + 1).filter((cells) => cells.some((value) => String(value ?? "").trim()));
-  if (dataRows.length > MAX_ROWS) throw new Error(`The import is limited to ${MAX_ROWS} rows.`);
-
-  const seenEmails = new Set<string>();
-  return dataRows.map((cells, index) => {
-    const getCell = (key: keyof typeof columns, maxLength: number) =>
-      cellText(cells[columns[key] ?? -1], maxLength);
-    const rawEmail = getCell("email", 254).toLowerCase();
-    const row = {
-      rowNumber: headerIndex + index + 2,
-      rank: getCell("rank", 32),
-      fullName: getCell("fullName", 100),
-      email: rawEmail,
-      rollNo: getCell("rollNo", 100),
-      course: getCell("course", 100),
-    };
-    return validateRow(row, existingEmails, seenEmails);
-  });
 }
 
 export function TopPerformerImportDialog({ eventId, existingEmails, onImported }: TopPerformerImportDialogProps) {
@@ -280,7 +169,7 @@ export function TopPerformerImportDialog({ eventId, existingEmails, onImported }
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex h-9 items-center gap-2 rounded-xl border border-sbg-ink/[0.14] bg-white/60 px-3 text-xs font-semibold text-sbg-ink hover:bg-sbg-lilac-100"
+        className="ad-btn ad-btn-ghost text-xs min-h-11 sm:min-h-10"
       >
         <FileSpreadsheet className="h-3.5 w-3.5" />
         Import from Excel / Sheet

@@ -15,6 +15,14 @@ import { NextResponse, type NextRequest } from "next/server";
  * (lib/auth/*), and the layouts check the role too. Never rely on
  * middleware alone for authorization.
  *
+ *   /api/app/*     → the Android app's own API: 401 JSON when not signed in.
+ *                    /api/app/config is PUBLIC (the app reads it before sign-in).
+ *
+ * Bearer requests (Authorization header present) pass straight through to the
+ * handlers on /api/*. The handlers validate the token with the Auth server
+ * (lib/auth/request-user.ts); a malformed or invalid Bearer is a 401 there,
+ * even when cookies exist. Pages never accept Bearer.
+ *
  * All other routes pass through unmodified.
  */
 export async function middleware(request: NextRequest) {
@@ -27,8 +35,15 @@ export async function middleware(request: NextRequest) {
   const isMediaPage =
     (pathname === "/media" || pathname.startsWith("/media/")) && !isMediaLogin;
 
-  const isProtectedApi = isAdminApi || isMediaApi;
+  const isAppConfig = pathname === "/api/app/config" || pathname.startsWith("/api/app/config/");
+  const isAppApi = (pathname === "/api/app" || pathname.startsWith("/api/app/")) && !isAppConfig;
+  const isProtectedApi = isAdminApi || isMediaApi || isAppApi;
   if (!isAdminPage && !isMediaPage && !isProtectedApi) {
+    return NextResponse.next();
+  }
+
+  // Bearer API request: let the handler's guard validate the token.
+  if (isProtectedApi && request.headers.has("authorization")) {
     return NextResponse.next();
   }
 
@@ -82,5 +97,6 @@ export const config = {
     "/api/admin/:path*",
     "/media/:path*",
     "/api/media/:path*",
+    "/api/app/:path*",
   ],
 };

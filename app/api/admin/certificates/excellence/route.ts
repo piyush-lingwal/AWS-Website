@@ -3,9 +3,9 @@
 // ============================================================
 
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { createHash } from "node:crypto";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { generateCertificateId } from "@/lib/certificates/id-generator";
 import { getAwardTitle } from "@/lib/certificates/award-title";
@@ -35,15 +35,8 @@ function isAwardTitle(value: unknown): value is string {
 
 export async function POST(request: NextRequest) {
   try {
-    const authClient = createClient(await cookies());
-    const { data: { user }, error: authError } = await authClient.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json(
-        { success: false, error: "Authentication required." } satisfies ApiResponse,
-        { status: 401 }
-      );
-    }
+    const auth = await requireAdmin();
+    if (!auth.ok) return auth.response;
 
     let body: IssueExcellenceCertificateBody;
     try {
@@ -224,6 +217,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    await recordAudit(auth.session, {
+      action: "certificate.excellence_issue",
+      resourceId: certificateId,
+      metadata: { participantName, eventName: event.name, awardTitle },
+    });
     return NextResponse.json(
       {
         success: true,

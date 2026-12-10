@@ -119,7 +119,7 @@ function EventPicker({
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate text-sm font-bold text-sbg-ink sm:text-base">{current?.name ?? "Choose an event"}</span>
             {current && current.id === activeEventId && (
-              <span className="shrink-0 rounded-full border border-[#047857]/30 bg-[#e3f6ec] px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#047857]">
+              <span className="shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ad-tint-ok">
                 Active
               </span>
             )}
@@ -184,7 +184,7 @@ function EventPicker({
                       <span className="flex min-w-0 items-center gap-2">
                         <span className={`truncate text-sm ${selected ? "font-bold text-sbg-ink" : "font-medium text-sbg-ink"}`}>{ev.name}</span>
                         {ev.id === activeEventId && (
-                          <span className="shrink-0 rounded-full bg-[#e3f6ec] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#047857]">Active</span>
+                          <span className="shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ad-tint-ok">Active</span>
                         )}
                       </span>
                       <span className="block truncate text-[11px] text-sbg-ink-3">
@@ -225,7 +225,7 @@ const TILES: {
     id: "top-performers",
     label: "Top Performers",
     icon: Trophy,
-    tone: "text-[#92400e] border-[#92400e]/35 bg-[#fff1dc]",
+    tone: "ad-tint-warn",
     count: (c) => c.topPerformers,
     sub: (c) => (c.excellenceIssued === null || c.topPerformers === null ? null : `${c.excellenceIssued} of ${c.topPerformers} issued`),
   },
@@ -241,7 +241,7 @@ const TILES: {
     id: "volunteers",
     label: "Volunteers",
     icon: HandHeart,
-    tone: "text-[#047857] border-[#047857]/30 bg-[#e3f6ec]",
+    tone: "ad-tint-ok",
     count: (c) => c.volunteers,
     sub: () => "Volunteering",
   },
@@ -283,16 +283,16 @@ export function CertificatesHeader({
             type="button"
             onClick={onExportAll}
             disabled={exporting}
-            className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-sbg-ink/[0.12] bg-white/70 px-3.5 text-xs font-semibold text-sbg-ink transition-all hover:bg-sbg-lilac-100 disabled:cursor-wait disabled:opacity-60"
+            className="ad-btn ad-btn-ghost shrink-0 text-xs min-h-11 sm:min-h-10 disabled:cursor-wait"
             title="Download every list of this event as one Excel file"
           >
-            {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 text-[#047857]" />}
+            {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 ad-tone-ok" />}
             <span>Export all</span>
           </button>
         </div>
       </div>
 
-      <div role="tablist" aria-label="Certificate lists" className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <div role="tablist" aria-label="Certificate lists" className="ad-tab-strip">
         {TILES.map((tile) => {
           const selected = tile.id === section;
           const Icon = tile.icon;
@@ -306,21 +306,19 @@ export function CertificatesHeader({
               aria-selected={selected}
               aria-controls={`cert-panel-${tile.id}`}
               onClick={() => onSection(tile.id)}
-              className={`flex min-w-0 cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sbg-lilac-600 sm:p-4 ${
-                selected ? "border-sbg-lilac-400 bg-white shadow-lg shadow-[rgba(76,29,149,0.2)]" : "border-sbg-ink/[0.1] bg-white/60 hover:border-sbg-lilac-300 hover:bg-sbg-lilac-50"
-              }`}
+              className="ad-tab"
             >
-              <span className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border sm:flex ${tile.tone}`}>
-                <Icon className="h-5 w-5" aria-hidden="true" />
+              <span className="flex min-w-0 items-center gap-2">
+                <span className={`hidden h-6 w-6 shrink-0 items-center justify-center rounded-lg border sm:flex ${tile.tone}`}>
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <span className="truncate text-xs font-semibold">{tile.label}</span>
+                <span className="ad-tab-count ml-auto text-base font-bold leading-none text-sbg-ink">
+                  {n ?? <CountBone className="h-4 w-6" />}
+                </span>
               </span>
-              <span className="min-w-0">
-                <span className="block truncate text-[11px] font-medium text-sbg-ink-2 sm:text-xs">{tile.label}</span>
-                <span className="block text-xl font-bold tabular-nums leading-tight text-sbg-ink sm:text-2xl">
-                  {n ?? <CountBone className="my-1 h-6 w-10 sm:h-7" />}
-                </span>
-                <span className="block truncate text-[10px] text-sbg-ink-3 sm:text-[11px]">
-                  {tile.sub(counts) ?? <CountBone className="h-2.5 w-20" />}
-                </span>
+              <span className="block truncate text-[11px] text-sbg-ink-2">
+                {tile.sub(counts) ?? <CountBone className="h-2.5 w-20" />}
               </span>
             </button>
           );

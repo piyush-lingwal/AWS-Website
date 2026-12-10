@@ -22,11 +22,12 @@
 //
 // ============================================================
 
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/server";
+import { resolveCurrentRequestUser } from "./request-identity";
+import type { RequestAuth } from "./request-user";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { checkAppGate } from "@/lib/app/gate";
 import type { ApiResponse } from "@/types/certificate";
 
 export type AdminRole = "super_admin" | "admin";
@@ -34,9 +35,20 @@ export type AdminRole = "super_admin" | "admin";
 export interface AdminSession {
   user: User;
   role: AdminRole;
+  /** How the caller authenticated (cookie = website, bearer = Android app). */
+  auth: RequestAuth;
 }
 
-export type AdminFailure = "unauthenticated" | "forbidden" | "misconfigured";
+export type AdminFailure = "unauthenticated" | "forbidden" | "misconfigured" | "update_required";
+
+export interface GuardOptions {
+  /**
+   * Skip the app version gate and the revoked-device check. Only the config
+   * endpoint (which has no guard) and device sign-out may do this: an app that
+   * is too old, or was signed out remotely, must still be able to sign out.
+   */
+  skipAppGate?: boolean;
+}
 
 export type AdminLookup =
   | { ok: true; session: AdminSession }
@@ -46,17 +58,18 @@ export type AdminLookup =
  * Resolves the current cookie session to an admin, or says why not.
  * Fails CLOSED: any unexpected problem means "not an admin".
  */
-export async function getAdminSession(): Promise<AdminLookup> {
-  // getUser() validates the JWT with the Supabase Auth server.
-  // (getSession() only reads the cookie and must not be used for authorization.)
-  const supabase = createClient(await cookies());
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
+export async function getAdminSession(options: GuardOptions = {}): Promise<AdminLookup> {
+  // Bearer token (app) or cookie session (website), validated with the Auth server.
+  // A malformed Bearer is unauthenticated even if cookies exist.
+  const resolved = await resolveCurrentRequestUser();
+  if (!resolved.ok) {
     return { ok: false, reason: "unauthenticated" };
+  }
+  const { user, auth } = resolved;
+  if (!options.skipAppGate) {
+    const gate = await checkAppGate(auth, user.id);
+    if (gate === "revoked") return { ok: false, reason: "unauthenticated" };
+    if (gate === "update_required") return { ok: false, reason: "update_required" };
   }
 
   const db = getAdminClient();
@@ -84,28 +97,35 @@ export async function getAdminSession(): Promise<AdminLookup> {
     return { ok: false, reason: "forbidden" };
   }
 
-  return { ok: true, session: { user, role } };
+  return { ok: true, session: { user, role, auth } };
 }
 
-export const FAILURE_RESPONSES: Record<AdminFailure, { status: number; error: string }> = {
+export const FAILURE_RESPONSES: Record<AdminFailure, { status: number; error: string; code?: string }> = {
   unauthenticated: { status: 401, error: "Authentication required." },
   forbidden: { status: 403, error: "You do not have permission to do this." },
   misconfigured: { status: 500, error: "Server configuration error." },
+  update_required: { status: 426, error: "Please update the SBG Admin app to continue.", code: "app_update_required" },
 };
+
+/** JSON body for a guard failure (adds `code` when the failure has one). */
+export function failureBody(reason: AdminFailure): ApiResponse & { code?: string } {
+  const { error, code } = FAILURE_RESPONSES[reason];
+  return code ? { success: false, error, code } : { success: false, error };
+}
 
 /**
  * Guard for API route handlers. Returns the admin session, or a ready-made
  * JSON error response the handler should return immediately.
  */
-export async function requireAdmin(): Promise<
+export async function requireAdmin(options: GuardOptions = {}): Promise<
   { ok: true; session: AdminSession } | { ok: false; response: NextResponse }
 > {
   const result = await getAdminSession();
   if (result.ok) return result;
 
-  const { status, error } = FAILURE_RESPONSES[result.reason];
+  const { status } = FAILURE_RESPONSES[result.reason];
   return {
     ok: false,
-    response: NextResponse.json({ success: false, error } satisfies ApiResponse, { status }),
+    response: NextResponse.json(failureBody(result.reason), { status }),
   };
 }

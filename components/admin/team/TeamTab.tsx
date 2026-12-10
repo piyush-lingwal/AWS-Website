@@ -16,6 +16,7 @@ import { Briefcase, Camera, Download, Edit3, GraduationCap, Info, Layers, Loader
 import { DeleteAllButton } from "@/components/admin/DeleteAllButton";
 import { TeamGridSkeleton } from "@/components/admin/Skeletons";
 import { TEAM_PLACEHOLDER_PICTURE, type TeamMemberRow } from "@/lib/team/types";
+import { TEAM_TEMPLATE_HEADER, isSupportedTeamFile, parseTeamSheetRows, type TeamImportRow as ImportRow } from "@/lib/team/import";
 
 type ConfirmOptions = {
   title: string;
@@ -48,7 +49,6 @@ const INPUT =
   "ad-input h-11";
 const LABEL = "ad-label";
 
-type ImportRow = Record<"name" | "email" | "course" | "branch" | "role" | "wing" | "pictureUrl", string> & { _rowIndex: number };
 
 export function TeamTab({ members, loading, onChanged, showConfirm }: TeamTabProps) {
   const [search, setSearch] = useState("");
@@ -227,7 +227,7 @@ export function TeamTab({ members, loading, onChanged, showConfirm }: TeamTabPro
 
   const downloadTemplate = async () => {
     const XLSX = await import("xlsx");
-    const header = ["Name", "Email", "Mobile No.", "Roll No.", "Course", "Branch", "Year", "Wing", "Role"];
+    const header = TEAM_TEMPLATE_HEADER;
     const data = [
       ["Piyush Lingwal", "piyush.202304205@tulas.edu.in", "8630473112", "230120101102", "B.Tech", "CSE", "4th Year", "", "Leader"],
       ["Oskar Rana", "oskar.202304170@tulas.edu.in", "8630369690", "230120101098", "B.Tech", "", "4th Year", "", "Vice - Leader"],
@@ -244,8 +244,7 @@ export function TeamTab({ members, loading, onChanged, showConfirm }: TeamTabPro
   };
 
   const parseImportFile = (file: File) => {
-    const ext = file.name.split(".").pop()?.toLowerCase();
-    if (!["xlsx", "xls", "csv", "ods"].includes(ext || "")) {
+    if (!isSupportedTeamFile(file.name)) {
       setImportErrors(["Unsupported file type. Please upload .xlsx, .xls, .csv, or .ods"]);
       return;
     }
@@ -259,37 +258,11 @@ export function TeamTab({ members, loading, onChanged, showConfirm }: TeamTabPro
         const workbook = XLSX.read(e.target?.result, { type: "binary" });
         const sheet = workbook.Sheets[workbook.SheetNames[0]];
         const json: any[] = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+        const { rows, errors } = parseTeamSheetRows(json);
         if (json.length === 0) {
-          setImportErrors(["The file appears to be empty or has no data rows."]);
+          setImportErrors(errors);
           return;
         }
-        const rows: ImportRow[] = json.map((row, i) => {
-          const k: Record<string, any> = {};
-          Object.keys(row).forEach((key) => {
-            k[key.toLowerCase().trim().replace(/\s+/g, "_")] = row[key];
-          });
-          // "Mobile No.", "Roll No." and "Year" may be present in the sheet but have no DB columns; they are never picked, so they are ignored.
-          const pick = (...keys: string[]) => {
-            for (const key of keys) if (k[key] !== undefined && String(k[key]).trim()) return String(k[key]).trim();
-            return "";
-          };
-          return {
-            _rowIndex: i + 2,
-            name: pick("name", "full_name"),
-            email: pick("email", "email_id", "e-mail"),
-            course: pick("course", "program"),
-            branch: pick("branch", "department", "dept"),
-            role: pick("role", "position", "designation"),
-            wing: pick("wing", "team", "domain"),
-            pictureUrl: pick("picture_url", "picture", "pic_url", "photo", "image"),
-          };
-        });
-        const errors: string[] = [];
-        rows.forEach((r) => {
-          if (!r.name) errors.push(`Row ${r._rowIndex}: Name is missing`);
-          if (!r.email) errors.push(`Row ${r._rowIndex}: Email is missing`);
-          if (!r.course) errors.push(`Row ${r._rowIndex}: Course is missing`);
-        });
         setImportErrors(errors);
         setImportRows(rows);
       } catch (err: any) {

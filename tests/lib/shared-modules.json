@@ -1,0 +1,29 @@
+{
+  "$comment": "Authoritative list of website modules shared with the Android admin app (vendored by SBG-Admin-App/scripts/sync-shared.mjs). The app's scripts/shared-manifest.json must list the same paths. Every module must stay pure; see tests/lib/shared-modules-pure.test.ts. Paths from the design.md candidates that do not exist yet (lib/certificates/top-performer-sheet.ts, lib/team/import.ts) are added when they are extracted. Extra pure dependencies of candidates are listed too: lib/auth/roles.ts (imported by lib/admin/bulk-delete.ts) and lib/media/status.ts (imported by lib/media/types.ts).",
+  "modules": [
+    "lib/attendance/import.ts",
+    "lib/certificates/organiser-sheet.ts",
+    "lib/certificates/volunteer.ts",
+    "lib/certificates/award-title.ts",
+    "lib/certificates/event-date.ts",
+    "lib/certificates/theme.ts",
+    "lib/certificates/top-performer-sheet.ts",
+    "lib/team/types.ts",
+    "lib/team/validate.ts",
+    "lib/team/import.ts",
+    "lib/admin/export-rows.ts",
+    "lib/admin/list-search.ts",
+    "lib/admin/pagination.ts",
+    "lib/admin/bulk-delete.ts",
+    "lib/auth/roles.ts",
+    "lib/media/policy.ts",
+    "lib/media/status.ts",
+    "lib/media/types.ts",
+    "lib/media/upload-queue.ts",
+    "lib/auth/password-policy.ts",
+    "lib/design/dark-palette.ts",
+    "lib/design/home-events.ts",
+    "lib/names.ts",
+    "types/certificate.ts"
+  ]
+}

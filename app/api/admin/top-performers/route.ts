@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { resolveEventScope } from "@/lib/admin/event-scope";
 import { cleanFullName } from "@/lib/utils";
@@ -239,6 +240,11 @@ export async function POST(request: NextRequest) {
       return errorResponse("We could not add this top performer. Please try again.", 500);
     }
 
+    await recordAudit(auth.session, {
+      action: "top_performer.create",
+      resourceId: event.id,
+      metadata: { count: 1, eventName: event.name, rank: body.rank, participantName: fullName },
+    });
     return NextResponse.json({
       success: true,
       message: `${fullName} was added to the active event's top performers.`,

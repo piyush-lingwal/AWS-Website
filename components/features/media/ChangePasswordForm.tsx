@@ -49,7 +49,7 @@ export function ChangePasswordForm({ email, forced }: { email: string | null; fo
 
   const signOut = async () => {
     try {
-      await createClient().auth.signOut();
+      await createClient().auth.signOut({ scope: "local" });
     } finally {
       router.push("/media/login");
       router.refresh();

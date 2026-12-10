@@ -15,6 +15,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/require-role";
+import { recordAudit } from "@/lib/audit/record";
+import { notifyEvent } from "@/lib/notifications/server";
 import { MEDIA_PORTAL_ROLES } from "@/lib/auth/roles";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { getStorage, s3Ports } from "@/lib/storage/s3";
@@ -99,7 +101,40 @@ export async function POST(request: NextRequest) {
   }
 
   // Images and videos can go live here, so refresh the cached public gallery.
-  if (results.some((r) => r.state === "accepted")) revalidatePath("/gallery", "layout");
+  const accepted = results.filter((r) => r.state === "accepted").length;
+  if (accepted > 0) {
+    revalidatePath("/gallery", "layout");
+    // Upload is audited here, once it is accepted (uploads/init only plans it).
+    await recordAudit(auth.session, {
+      action: "media.upload_complete",
+      metadata: { count: accepted, requested: ids.length },
+    });
+    // Tell the admins (grouped per event and uploader for 10 minutes) when a media
+    // team member uploaded. Admins who upload themselves do not notify each other.
+    if (auth.session.role === "media_manager") {
+      const perEvent = new Map<string, number>();
+      for (const r of results) {
+        if (r.state !== "accepted") continue;
+        const eventId = byId.get(r.mediaId)?.event_id;
+        if (eventId) perEvent.set(eventId, (perEvent.get(eventId) ?? 0) + 1);
+      }
+      const eventIds = [...perEvent.keys()].slice(0, 5);
+      const names = new Map<string, string>();
+      if (eventIds.length > 0) {
+        const { data: evs } = await db.from("events").select("id, name").in("id", eventIds);
+        for (const e of evs ?? []) names.set(e.id as string, e.name as string);
+      }
+      for (const eventId of eventIds) {
+        await notifyEvent({
+          type: "media_uploaded",
+          actorId: auth.session.user.id,
+          params: { uploader: auth.session.displayName ?? "A media member", eventName: names.get(eventId) ?? "an event" },
+          groupScope: `${eventId}:${auth.session.user.id}`,
+          increment: perEvent.get(eventId) ?? 1,
+        });
+      }
+    }
+  }
 
   return NextResponse.json(
     { success: true, data: { results } } satisfies ApiResponse,

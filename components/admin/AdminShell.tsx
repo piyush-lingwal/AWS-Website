@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Calendar, Users, GraduationCap, LayoutDashboard, Menu, X, LogOut, Camera } from "lucide-react";
+import { Calendar, Users, GraduationCap, LayoutDashboard, Menu, X, LogOut, Camera, ClipboardList } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ADMIN_NAV_ITEMS, adminActiveNavId, type AdminNavIcon } from "@/lib/admin/nav";
 import { useAdminPortal } from "@/components/admin/AdminPortalProvider";
@@ -13,6 +13,7 @@ const ICONS: Record<AdminNavIcon, React.ComponentType<{ className?: string; "ari
   overview: LayoutDashboard,
   events: Calendar,
   registrations: Users,
+  applications: ClipboardList,
   team: GraduationCap,
   media: Camera,
 };

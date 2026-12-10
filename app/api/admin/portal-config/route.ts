@@ -4,6 +4,8 @@
 // ============================================================
 
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
+import { notifyEvent, actorLabel } from "@/lib/notifications/server";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import type { ApiResponse, DbPortalConfig } from "@/types/certificate";
@@ -77,6 +79,24 @@ export async function PUT(request: NextRequest) {
     );
   }
 
+  await recordAudit(auth.session, {
+    action: "portal_config.update",
+    resourceId: data?.id,
+    metadata: { activeEventId: body.activeEventId, attendanceEnabled: body.attendanceEnabled },
+  });
+  await notifyEvent({
+    type: "attendance_changed",
+    actorId: auth.session.user.id,
+    params: {
+      actor: actorLabel(auth.session),
+      change: [
+        body.attendanceEnabled === undefined ? null : `turned attendance ${body.attendanceEnabled ? "on" : "off"}`,
+        body.activeEventId === undefined ? null : "changed the active event",
+      ]
+        .filter(Boolean)
+        .join(" and ") || "changed the attendance settings",
+    },
+  });
   return NextResponse.json(
     { success: true, data, message: "Portal config updated." } satisfies ApiResponse<DbPortalConfig>,
   );

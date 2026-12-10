@@ -21,13 +21,14 @@
 //
 // ============================================================
 
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/server";
+import { resolveCurrentRequestUser } from "./request-identity";
+import type { RequestAuth } from "./request-user";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { checkAppGate } from "@/lib/app/gate";
 import type { ApiResponse } from "@/types/certificate";
-import { FAILURE_RESPONSES, type AdminFailure } from "./require-admin";
+import { FAILURE_RESPONSES, failureBody, type AdminFailure, type GuardOptions } from "./require-admin";
 import { isRoleAllowed, resolvePortalRole, type PortalRole } from "./roles";
 
 export interface PortalSession {
@@ -41,20 +42,24 @@ export interface PortalSession {
    * Always false for dashboard admins (their passwords are not issued here).
    */
   mustChangePassword: boolean;
+  /** How the caller authenticated (cookie = website, bearer = Android app). */
+  auth: RequestAuth;
 }
 
 export type PortalLookup =
   | { ok: true; session: PortalSession }
   | { ok: false; reason: AdminFailure };
 
-export async function getPortalSession(): Promise<PortalLookup> {
-  const supabase = createClient(await cookies());
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) return { ok: false, reason: "unauthenticated" };
+export async function getPortalSession(options: GuardOptions = {}): Promise<PortalLookup> {
+  // Bearer token (app) or cookie session (website), validated with the Auth server.
+  const resolved = await resolveCurrentRequestUser();
+  if (!resolved.ok) return { ok: false, reason: "unauthenticated" };
+  const { user, auth } = resolved;
+  if (!options.skipAppGate) {
+    const gate = await checkAppGate(auth, user.id);
+    if (gate === "revoked") return { ok: false, reason: "unauthenticated" };
+    if (gate === "update_required") return { ok: false, reason: "update_required" };
+  }
 
   const db = getAdminClient();
   if (!db) {
@@ -83,6 +88,7 @@ export async function getPortalSession(): Promise<PortalLookup> {
         role: adminRole,
         displayName: (user.user_metadata?.display_name as string | undefined) ?? null,
         mustChangePassword: false,
+        auth,
       },
     };
   }
@@ -111,6 +117,7 @@ export async function getPortalSession(): Promise<PortalLookup> {
       displayName: memberRes.data?.display_name ?? null,
       // Fail closed: anything but an explicit FALSE counts as "must change".
       mustChangePassword: memberRes.data?.must_change_password !== false,
+      auth,
     },
   };
 }
@@ -124,17 +131,17 @@ export async function requireRole(
   options: {
     /** Only the change-password route and /api/media/me set this. */
     allowPasswordChangePending?: boolean;
-  } = {}
+  } & GuardOptions = {}
 ): Promise<
   { ok: true; session: PortalSession } | { ok: false; response: NextResponse }
 > {
-  const result = await getPortalSession();
+  const result = await getPortalSession({ skipAppGate: options.skipAppGate });
 
   if (!result.ok) {
-    const { status, error } = FAILURE_RESPONSES[result.reason];
+    const { status } = FAILURE_RESPONSES[result.reason];
     return {
       ok: false,
-      response: NextResponse.json({ success: false, error } satisfies ApiResponse, { status }),
+      response: NextResponse.json(failureBody(result.reason), { status }),
     };
   }
 

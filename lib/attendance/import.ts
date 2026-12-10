@@ -12,7 +12,7 @@
 // the preview; the API runs it again because the browser cannot be trusted.
 // ============================================================
 
-import { cleanFullName } from "../utils.ts";
+import { cleanFullName } from "../names.ts";
 
 export const ATTENDEE_IMPORT_MAX_ROWS = 500;
 export const ATTENDEE_IMPORT_MAX_FILE_BYTES = 2 * 1024 * 1024;

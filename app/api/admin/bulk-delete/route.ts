@@ -10,6 +10,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
+import { notifyEvent, actorLabel } from "@/lib/notifications/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { validateBulkDelete } from "@/lib/admin/bulk-delete";
 import { BulkDeleteStepError, runBulkDelete } from "@/lib/admin/bulk-delete-run";
@@ -47,6 +49,21 @@ export async function POST(request: NextRequest) {
     if (!result.ok) return fail(result.error, result.status);
     // Audit line: who wiped which section, and how much went.
     console.warn(`[API/admin/bulk-delete] admin ${auth.session.user.id} deleted all ${parsed.value.section}:`, result.deleted);
+    await recordAudit(auth.session, {
+      action: "bulk.delete",
+      metadata: {
+        section: parsed.value.section,
+        kind: parsed.value.section,
+        count: Object.values(result.deleted).reduce((sum, n) => sum + (typeof n === "number" ? n : 0), 0),
+        eventId: "eventId" in parsed.value ? parsed.value.eventId : undefined,
+        deleted: result.deleted,
+      },
+    });
+    await notifyEvent({
+      type: "bulk_deleted",
+      actorId: auth.session.user.id,
+      params: { actor: actorLabel(auth.session), summary: `all ${parsed.value.section.replace("-", " ")}` },
+    });
     return NextResponse.json({ success: true, data: { deleted: result.deleted } } satisfies ApiResponse, {
       headers: { "Cache-Control": "no-store" },
     });

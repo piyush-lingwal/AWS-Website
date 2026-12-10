@@ -11,6 +11,7 @@
 // ============================================================
 
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import type { ApiResponse, AdminParticipantRow } from "@/types/certificate";
@@ -57,6 +58,28 @@ export async function GET(
       );
     }
 
+    // Cheap live check-in counter for the Android app (polled every 15 s):
+    // a head-only exact count, no rows, no joins.
+    if (request.nextUrl.searchParams.get("countOnly") === "1") {
+      const { count: liveCount, error: countErr } = await supabase
+        .from("attendance")
+        .select("id", { count: "exact", head: true })
+        .eq("event_id", eventId);
+      if (countErr) {
+        console.error("[API/admin/events/participants] Count error:", countErr);
+        return NextResponse.json(
+          { success: false, error: "Failed to count participants." } satisfies ApiResponse,
+          { status: 500 }
+        );
+      }
+      return NextResponse.json(
+        {
+          success: true,
+          data: { event: { id: event.id, name: event.name, eventDate: event.event_date }, totalCount: liveCount ?? 0 },
+        } satisfies ApiResponse,
+        { status: 200, headers: { "Cache-Control": "no-store" } }
+      );
+    }
     // 2. Fetch attendance rows joined with participants & certificates.
     // Excellence certificates have a NULL attendance_id, so they cannot join
     // through attendance even though they share the participant and event.
@@ -272,6 +295,11 @@ export async function DELETE(
       }
     }
 
+    await recordAudit(auth.session, {
+      action: "participant.delete",
+      resourceId: String(participantId ?? attendanceId),
+      metadata: { eventId },
+    });
     return NextResponse.json(
       {
         success: true,

@@ -1,0 +1,70 @@
+# Hourly housekeeping for the Android app's push notifications: retries pending
+# sends, reads Expo receipts, clears dead push tokens and deletes old inbox rows
+# (90 days) and delivery rows (7 days). See docs/mobile-app.md.
+#
+# To turn it on, set the SAME secret (32+ characters) in both places. These are
+# the same secrets the daily media-cleanup workflow uses:
+#   - Amplify:  App settings -> Environment variables -> CRON_SECRET (and
+#               EXPO_ACCESS_TOKEN for push), then redeploy
+#   - GitHub:   Settings -> Secrets and variables -> Actions -> repository secrets
+#               SITE_URL     e.g. https://awstulas.org   (no trailing slash)
+#               CRON_SECRET  the same value as on Amplify
+#
+# Until both are set the job is skipped with a warning instead of failing, so it
+# does not send a failure email every hour. A wrong secret or a server error
+# still fails the run.
+name: notifications
+on:
+  schedule:
+    - cron: "15 * * * *" # every hour at minute 15
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report only, change nothing"
+        type: boolean
+        default: true
+permissions: {}
+jobs:
+  notifications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the notifications endpoint
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SITE_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "::warning title=Notifications job not set up::Add the SITE_URL and CRON_SECRET repository secrets to turn on the hourly notifications job. Skipped."
+            exit 0
+          fi
+          SITE_URL="${SITE_URL%/}"
+          query=""
+          if [ "${DRY_RUN:-false}" = "true" ]; then query="?dryRun=1"; fi
+          code=$(curl -sS -o response.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            --max-time 90 "${SITE_URL}/api/cron/notifications${query}")
+          cat response.json; echo
+          case "$code" in
+            200)
+              ;;
+            404)
+              # The route answers 404 with this JSON when the site has no CRON_SECRET (job switched off).
+              if grep -q '"error":"Not found."' response.json; then
+                echo "::warning title=Notifications job is switched off on the site::The deployed site has no CRON_SECRET (32+ characters). Set it in Amplify, redeploy, and use the same value in GitHub. Skipped."
+                exit 0
+              fi
+              echo "::error title=Notifications endpoint not found::Nothing at ${SITE_URL}/api/cron/notifications. Check the SITE_URL secret, and that the site has been deployed with this feature."
+              exit 1
+              ;;
+            401)
+              echo "::error title=Wrong CRON_SECRET::The CRON_SECRET in GitHub does not match the one on the site."
+              exit 1
+              ;;
+            *)
+              echo "::error title=Notifications job failed::The notifications endpoint answered HTTP $code."
+              exit 1
+              ;;
+          esac

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { resolveEventScope } from "@/lib/admin/event-scope";
 import { cleanFullName } from "@/lib/utils";
@@ -190,6 +191,13 @@ export async function POST(request: NextRequest) {
       alreadyAdded: results.filter((result) => result.status === "already_added").length,
       errors: results.filter((result) => result.status === "error").length,
     };
+    if (summary.imported > 0) {
+      await recordAudit(auth.session, {
+        action: "top_performer.import",
+        resourceId: event.id,
+        metadata: { count: summary.imported, eventName: event.name, alreadyAdded: summary.alreadyAdded, errors: summary.errors },
+      });
+    }
     return NextResponse.json({ success: true, data: { results, summary } });
   } catch (error: unknown) {
     console.error("[API/admin/top-performers/import] POST failed:", error);
