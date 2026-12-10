@@ -193,10 +193,10 @@ export function AttendeeImportDialog({ eventId, eventName, eventDate, existingEm
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="h-10 px-3.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-white/70 hover:bg-sbg-lilac-100 text-sbg-ink border border-sbg-ink/[0.12] flex items-center gap-2 transition-all cursor-pointer"
+        className="ad-btn ad-btn-primary text-xs min-h-11 sm:min-h-10"
         title="Add attendees to this event from an Excel / CSV sheet"
       >
-        <Upload className="w-4 h-4 text-[#92400e]" />
+        <Upload className="w-4 h-4" />
         <span className="hidden sm:inline">Import Excel</span>
       </button>
 

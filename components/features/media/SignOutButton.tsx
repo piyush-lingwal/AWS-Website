@@ -12,7 +12,7 @@ export function SignOutButton() {
   const handleSignOut = async () => {
     setBusy(true);
     try {
-      await createClient().auth.signOut();
+      await createClient().auth.signOut({ scope: "local" });
     } finally {
       router.push("/media/login");
       router.refresh();

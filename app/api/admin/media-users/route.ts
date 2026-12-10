@@ -11,6 +11,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/require-role";
+import { recordAudit } from "@/lib/audit/record";
+import { notifyEvent, actorLabel } from "@/lib/notifications/server";
 import { SUPER_ADMIN_ONLY, validateMediaMemberInput } from "@/lib/auth/roles";
 import { generateTempPassword } from "@/lib/auth/passwords";
 import { getAdminClient } from "@/lib/supabase/admin";
@@ -141,6 +143,17 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Never put the temporary password in the audit metadata.
+  await recordAudit(auth.session, {
+    action: "media_user.create",
+    resourceId: newUser.id,
+    metadata: { email, displayName },
+  });
+  await notifyEvent({
+    type: "media_account_changed",
+    actorId: auth.session.user.id,
+    params: { actor: actorLabel(auth.session), change: "created", member: displayName },
+  });
   return NextResponse.json(
     {
       success: true,

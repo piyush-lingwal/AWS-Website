@@ -18,6 +18,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/require-role";
+import { recordAudit } from "@/lib/audit/record";
 import { isUuid, MEDIA_PORTAL_ROLES } from "@/lib/auth/roles";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { canManageAllUploads } from "@/lib/media/access";
@@ -67,5 +68,12 @@ export async function POST(request: NextRequest) {
     revalidatePath("/gallery", "layout");
   }
 
+  if (removed > 0) {
+    await recordAudit(auth.session, {
+      action: "media.drive_remove",
+      resourceId: eventId.toLowerCase(),
+      metadata: { count: removed, eventId: eventId.toLowerCase() },
+    });
+  }
   return NextResponse.json({ success: true, data: { removed } } satisfies ApiResponse, { headers: NO_STORE });
 }

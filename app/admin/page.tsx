@@ -23,7 +23,7 @@ import type { TeamMemberRow } from "@/lib/team/types";
 import { AdminPageSkeleton, CardsSkeleton, ListSkeleton, TableRowsSkeleton } from "@/components/admin/Skeletons";
 import { OrganiserSection, VolunteerSection } from "@/components/admin/certificates/TeamSections";
 import { CertificatesHeader, parseCertSection, type CertSection, type SectionCounts } from "@/components/admin/certificates/CertificatesHeader";
-import { ExportButton, SearchField, SectionHeading, TOOLBAR_BUTTON } from "@/components/admin/certificates/ListControls";
+import { ExportButton, PrimaryAction, SearchField, SectionHeading, TOOLBAR_BUTTON } from "@/components/admin/certificates/ListControls";
 import { filterRows } from "@/lib/admin/list-search";
 import { exportFileName, organiserExportRows, participantExportRows, topPerformerExportRows, volunteerExportRows } from "@/lib/admin/export-rows";
 import { CertificateThemePicker } from "@/components/features/CertificateThemePicker";
@@ -1716,7 +1716,7 @@ function AdminPageContent() {
                   />
 
                   {/* ── PARTICIPANTS ─────────────────────────────── */}
-                  <div id="cert-panel-participants" role="tabpanel" aria-labelledby="cert-tab-participants" className={certSection === "participants" ? "ad-card p-3 sm:p-5 lg:p-6" : "hidden"}>
+                  <div id="cert-panel-participants" role="tabpanel" aria-labelledby="cert-tab-participants" className={certSection === "participants" ? "space-y-4" : "hidden"}>
                   <section
                     ref={attendeesSectionRef}
                 className="space-y-4 scroll-mt-24"
@@ -1772,7 +1772,7 @@ function AdminPageContent() {
                             setParticipantPage(1);
                           }}
                           aria-pressed={selectedCourseFilter === c}
-                          className={`h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 font-mono text-[11px] uppercase transition-all ${
+                          className={`h-11 shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 font-mono text-[11px] uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sbg-lilac-600 sm:h-9 ${
                             selectedCourseFilter === c
                               ? "bg-sbg-lilac-600 font-bold text-white"
                               : "border border-sbg-ink/[0.08] bg-white/60 text-sbg-ink-3 hover:bg-sbg-lilac-100 hover:text-sbg-ink"
@@ -1834,12 +1834,12 @@ function AdminPageContent() {
                           <button
                             type="button"
                             onClick={() => handleCopy(p.email, `email-${idx}`, "Email")}
-                            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border border-sbg-ink/[0.08] bg-white/60 px-3 text-left font-mono text-[11.5px] text-sbg-ink-2 active:bg-sbg-lilac-100"
+                            className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-sbg-ink/[0.08] bg-white/60 px-3 text-left font-mono text-[11.5px] text-sbg-ink-2 active:bg-sbg-lilac-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sbg-lilac-600"
                             aria-label={`Copy email ${p.email}`}
                           >
                             <span className="truncate">{p.email}</span>
                             {copiedKey === `email-${idx}` ? (
-                              <Check className="h-3.5 w-3.5 shrink-0 text-[#047857]" />
+                              <Check className="h-3.5 w-3.5 shrink-0 ad-tone-ok" />
                             ) : (
                               <Copy className="h-3.5 w-3.5 shrink-0" />
                             )}
@@ -1850,7 +1850,7 @@ function AdminPageContent() {
                               <Link
                                 href={`/verify/${p.certificateId}`}
                                 target="_blank"
-                                className="flex min-h-10 items-center gap-1 truncate font-mono text-xs font-bold text-sbg-lilac-700"
+                                className="flex min-h-11 items-center gap-1 truncate font-mono text-xs font-bold text-sbg-lilac-700"
                               >
                                 <span className="truncate">{p.certificateId}</span>
                                 <ExternalLink className="h-3 w-3 shrink-0 text-sbg-ink-3" />
@@ -1859,7 +1859,7 @@ function AdminPageContent() {
                               <span className="font-mono text-sbg-ink-3">No certificate</span>
                             )}
                           </div>
-                          {renderParticipantActions(p, "h-10 w-10")}
+                          {renderParticipantActions(p, "h-11 w-11")}
                         </li>
                       ))}
                     </ul>
@@ -1910,7 +1910,7 @@ function AdminPageContent() {
                                     title="Copy Email"
                                   >
                                     {copiedKey === `email-${idx}` ? (
-                                      <Check className="w-3 h-3 text-[#047857]" />
+                                      <Check className="w-3 h-3 ad-tone-ok" />
                                     ) : (
                                       <Copy className="w-3 h-3" />
                                     )}
@@ -1951,7 +1951,7 @@ function AdminPageContent() {
                                       title="Copy ID"
                                     >
                                       {copiedKey === `cert-${idx}` ? (
-                                        <Check className="w-3 h-3 text-[#047857]" />
+                                        <Check className="w-3 h-3 ad-tone-ok" />
                                       ) : (
                                         <Copy className="w-3 h-3" />
                                       )}
@@ -1983,7 +1983,7 @@ function AdminPageContent() {
                           type="button"
                           onClick={() => setParticipantPage(currentParticipantPage - 1)}
                           disabled={currentParticipantPage <= 1}
-                          className="h-10 cursor-pointer rounded-lg border border-sbg-ink/[0.14] px-3.5 hover:bg-sbg-lilac-100 disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:px-3"
+                          className="h-11 cursor-pointer rounded-lg border border-sbg-ink/[0.14] px-3.5 hover:bg-sbg-lilac-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sbg-lilac-600 disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:px-3"
                         >
                           Previous
                         </button>
@@ -1994,7 +1994,7 @@ function AdminPageContent() {
                           type="button"
                           onClick={() => setParticipantPage(currentParticipantPage + 1)}
                           disabled={currentParticipantPage >= participantPages}
-                          className="h-10 cursor-pointer rounded-lg border border-sbg-ink/[0.14] px-3.5 hover:bg-sbg-lilac-100 disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:px-3"
+                          className="h-11 cursor-pointer rounded-lg border border-sbg-ink/[0.14] px-3.5 hover:bg-sbg-lilac-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sbg-lilac-600 disabled:cursor-not-allowed disabled:opacity-40 sm:h-8 sm:px-3"
                         >
                           Next
                         </button>
@@ -2003,7 +2003,9 @@ function AdminPageContent() {
                   )}
                 </div>
               </div>
-<div className="ad-danger-zone flex flex-wrap items-center justify-end gap-3 p-3 sm:p-4">
+<details className="ad-danger-details">
+                  <summary>Danger zone</summary>
+                  <div className="ad-danger-zone mt-2 flex flex-wrap items-center justify-end gap-3 p-3 sm:p-4">
                   <DeleteAllButton
                     section="registrations"
                     noun="participants"
@@ -2015,25 +2017,26 @@ function AdminPageContent() {
                       await Promise.all([fetchParticipants(currentViewEvent.id), fetchTopPerformers()]);
                     }}
                   />
-</div>
+                  </div>
+                </details>
             </section>
 
                   </div>
 
                   {/* ── TOP PERFORMERS ───────────────────────────── */}
-                  <div id="cert-panel-top-performers" role="tabpanel" aria-labelledby="cert-tab-top-performers" className={certSection === "top-performers" ? "ad-card p-3 sm:p-5 lg:p-6" : "hidden"}>
+                  <div id="cert-panel-top-performers" role="tabpanel" aria-labelledby="cert-tab-top-performers" className={certSection === "top-performers" ? "space-y-4" : "hidden"}>
             <section className="space-y-4">
               <SectionHeading
                 title="Top Performers"
-                description={<>Certificates of Excellence for <span className="text-[#92400e]">{currentViewEvent.name}</span>. The rank becomes the award, e.g. 1st Position.</>}
+                description={<>Certificates of Excellence for <span className="ad-tone-warn">{currentViewEvent.name}</span>. The rank becomes the award, e.g. 1st Position.</>}
               >
                 <button
                   type="button"
                   onClick={() => setShowAddTopPerformer((open) => !open)}
                   aria-expanded={showAddTopPerformer}
-                  className={TOOLBAR_BUTTON}
+                  className={PrimaryAction}
                 >
-                  {showAddTopPerformer ? <X className="h-4 w-4" /> : <UserPlus className="h-4 w-4 text-[#92400e]" />}
+                  {showAddTopPerformer ? <X className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
                   <span>{showAddTopPerformer ? "Close form" : "Add one"}</span>
                 </button>
                 <TopPerformerImportDialog
@@ -2057,7 +2060,7 @@ function AdminPageContent() {
                     issuingTopPerformerId !== null ||
                     topPerformers.filter((performer) => !performer.certificateId).length === 0
                   }
-                  className="inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border border-[#92400e]/30 bg-[#fff1dc] px-3.5 text-xs font-semibold text-[#92400e] hover:bg-[#ffe6c2] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="ad-btn ad-btn-amber text-xs min-h-11 sm:min-h-10"
                 >
                   {issuingAllTopPerformers ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Award className="h-3.5 w-3.5" />}
                   {issuingAllTopPerformers
@@ -2067,7 +2070,7 @@ function AdminPageContent() {
               </SectionHeading>
 
                   {showAddTopPerformer && (
-                  <div className="rounded-2xl border border-[#92400e]/20 bg-[#fff8ec] p-3 sm:p-4">
+                  <div className="ad-panel-warn p-3 sm:p-4">
                   <form onSubmit={handleAddTopPerformer} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-3">
                     <label className="space-y-1.5">
                       <span className="text-[10px] font-mono uppercase tracking-wider text-sbg-ink-2">Rank</span>
@@ -2078,7 +2081,7 @@ function AdminPageContent() {
                         required
                         value={topPerformerForm.rank}
                         onChange={(e) => setTopPerformerForm((current) => ({ ...current, rank: e.target.value }))}
-                        className="h-10 w-full rounded-xl bg-white border border-sbg-ink/[0.14] px-3 text-sm text-sbg-ink focus:outline-none focus:border-sbg-lilac-600"
+                        className="ad-input h-11 sm:h-10"
                       />
                     </label>
                     <label className="space-y-1.5">
@@ -2091,7 +2094,7 @@ function AdminPageContent() {
                         value={topPerformerForm.fullName}
                         onChange={(e) => setTopPerformerForm((current) => ({ ...current, fullName: e.target.value }))}
                         placeholder="Full name"
-                        className="h-10 w-full rounded-xl bg-white border border-sbg-ink/[0.14] px-3 text-sm text-sbg-ink placeholder:text-sbg-ink-3 focus:outline-none focus:border-sbg-lilac-600"
+                        className="ad-input h-11 sm:h-10"
                       />
                     </label>
                     <label className="space-y-1.5">
@@ -2103,7 +2106,7 @@ function AdminPageContent() {
                         value={topPerformerForm.email}
                         onChange={(e) => setTopPerformerForm((current) => ({ ...current, email: e.target.value }))}
                         placeholder="name@example.com"
-                        className="h-10 w-full rounded-xl bg-white border border-sbg-ink/[0.14] px-3 text-sm text-sbg-ink placeholder:text-sbg-ink-3 focus:outline-none focus:border-sbg-lilac-600"
+                        className="ad-input h-11 sm:h-10"
                       />
                     </label>
                     <label className="space-y-1.5">
@@ -2114,7 +2117,7 @@ function AdminPageContent() {
                         value={topPerformerForm.rollNo}
                         onChange={(e) => setTopPerformerForm((current) => ({ ...current, rollNo: e.target.value }))}
                         placeholder="Roll number"
-                        className="h-10 w-full rounded-xl bg-white border border-sbg-ink/[0.14] px-3 text-sm text-sbg-ink placeholder:text-sbg-ink-3 focus:outline-none focus:border-sbg-lilac-600"
+                        className="ad-input h-11 sm:h-10"
                       />
                     </label>
                     <label className="space-y-1.5">
@@ -2125,14 +2128,14 @@ function AdminPageContent() {
                         value={topPerformerForm.course}
                         onChange={(e) => setTopPerformerForm((current) => ({ ...current, course: e.target.value }))}
                         placeholder="Course"
-                        className="h-10 w-full rounded-xl bg-white border border-sbg-ink/[0.14] px-3 text-sm text-sbg-ink placeholder:text-sbg-ink-3 focus:outline-none focus:border-sbg-lilac-600"
+                        className="ad-input h-11 sm:h-10"
                       />
                     </label>
                     <div className="flex items-end">
                       <button
                         type="submit"
                         disabled={addingTopPerformer || !topPerformersEvent || topPerformersEvent.id !== currentViewEvent.id}
-                        className="h-10 w-full px-4 rounded-xl text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+                        className="ad-btn ad-btn-primary w-full text-xs min-h-11 sm:min-h-10"
                       >
                         {addingTopPerformer ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
                         Add Top Performer
@@ -2151,7 +2154,7 @@ function AdminPageContent() {
                   />
 
                   {topPerformersError && (
-                    <p role="alert" className="text-xs text-[#b91c1c]">{topPerformersError}</p>
+                    <p role="alert" className="text-xs ad-tone-danger">{topPerformersError}</p>
                   )}
 
                   <div className="md:hidden">
@@ -2162,32 +2165,32 @@ function AdminPageContent() {
                         {topPerformerStatus}
                       </p>
                     ) : (
-                      <ul className="space-y-3">
+                      <ul className="ad-list">
                         {shownTopPerformers.map((performer) => (
-                          <li key={`m-${performer.id}`} className="space-y-3 rounded-xl border border-sbg-ink/[0.1] bg-white/60 p-4">
+                          <li key={`m-${performer.id}`} className="space-y-3 p-4">
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0 flex-1">
-                                <p className="font-mono text-xs font-semibold text-[#92400e]">{getAwardTitle(performer.rank)}</p>
+                                <p className="font-mono text-xs font-semibold ad-tone-warn">{getAwardTitle(performer.rank)}</p>
                                 <p className="mt-1 truncate text-sm font-semibold text-sbg-ink">{performer.fullName}</p>
                                 <p className="text-[11px] text-sbg-ink-3">Roll: {performer.rollNo} · {performer.course}</p>
                               </div>
-                              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${performer.certificateId ? "bg-[#e3f6ec] text-[#047857]" : "bg-sbg-lilac-50 text-sbg-ink-2"}`}>
+                              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${performer.certificateId ? "ad-chip-ok" : "bg-sbg-lilac-50 text-sbg-ink-2"}`}>
                                 {performer.certificateId ? "Issued" : "Not issued"}
                               </span>
                             </div>
                             <p className="truncate font-mono text-[11px] text-sbg-ink-2">{performer.email}</p>
                             {performer.certificateId && (
                               <div className="flex items-center gap-2">
-                                <Link href={`/verify/${performer.certificateId}`} target="_blank" className="flex min-h-10 items-center truncate font-mono text-xs text-sbg-lilac-700">
+                                <Link href={`/verify/${performer.certificateId}`} target="_blank" className="flex min-h-11 items-center truncate font-mono text-xs text-sbg-lilac-700">
                                   {performer.certificateId}
                                 </Link>
                                 <button
                                   type="button"
                                   onClick={() => handleCopy(performer.certificateId!, `top-performer-cert-${performer.id}`, "Certificate ID")}
                                   aria-label="Copy certificate ID"
-                                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sbg-ink-3 active:bg-sbg-lilac-100"
+                                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sbg-ink-3 active:bg-sbg-lilac-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sbg-lilac-600"
                                 >
-                                  {copiedKey === `top-performer-cert-${performer.id}` ? <Check className="h-3.5 w-3.5 text-[#047857]" /> : <Copy className="h-3.5 w-3.5" />}
+                                  {copiedKey === `top-performer-cert-${performer.id}` ? <Check className="h-3.5 w-3.5 ad-tone-ok" /> : <Copy className="h-3.5 w-3.5" />}
                                 </button>
                               </div>
                             )}
@@ -2197,7 +2200,7 @@ function AdminPageContent() {
                                   type="button"
                                   onClick={() => handleSendTopPerformerEmail(performer)}
                                   disabled={sendingTopPerformerId === performer.id || deletingTopPerformerId === performer.id}
-                                  className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-sbg-lilac-300 bg-sbg-lilac-100 px-3 text-xs font-medium text-sbg-lilac-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-sbg-lilac-300 bg-sbg-lilac-100 px-3 text-xs font-medium text-sbg-lilac-700 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   {sendingTopPerformerId === performer.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                                   Send email
@@ -2207,7 +2210,7 @@ function AdminPageContent() {
                                   type="button"
                                   onClick={() => handleIssueTopPerformer(performer)}
                                   disabled={issuingTopPerformerId !== null || issuingAllTopPerformers || deletingTopPerformerId === performer.id}
-                                  className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#92400e]/30 bg-[#fff1dc] px-3 text-xs font-medium text-[#92400e] disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="ad-btn ad-btn-amber h-11 flex-1 gap-1.5 px-3 text-xs font-medium disabled:cursor-not-allowed"
                                 >
                                   {issuingTopPerformerId === performer.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Award className="h-3.5 w-3.5" />}
                                   Issue certificate
@@ -2218,7 +2221,7 @@ function AdminPageContent() {
                                 onClick={() => handleRemoveTopPerformer(performer)}
                                 disabled={deletingTopPerformerId === performer.id || issuingAllTopPerformers || issuingTopPerformerId !== null || sendingTopPerformerId === performer.id}
                                 aria-label={`Remove ${performer.fullName}`}
-                                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#b91c1c]/25 bg-[#fff3f3] text-[#b91c1c] disabled:opacity-50"
+                                className="ad-tint-danger inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border disabled:opacity-50"
                               >
                                 {deletingTopPerformerId === performer.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                               </button>
@@ -2229,9 +2232,9 @@ function AdminPageContent() {
                     )}
                   </div>
 
-                  <div className="hidden max-w-full overflow-x-auto rounded-xl border border-sbg-ink/[0.1] md:block">
+                  <div className="ad-list hidden max-h-[70vh] max-w-full overflow-auto md:block">
                     <table className="w-full min-w-[900px] text-left text-xs">
-                      <thead className="bg-white/60 text-[10px] font-mono uppercase tracking-wider text-sbg-ink-3">
+                      <thead className="sticky top-0 z-10 bg-sbg-mist text-[10px] font-mono uppercase tracking-wider text-sbg-ink-3">
                         <tr>
                           <th className="px-4 py-3">Rank</th>
                           <th className="px-4 py-3">Participant</th>
@@ -2258,7 +2261,7 @@ function AdminPageContent() {
                           </tr>
                         ) : shownTopPerformers.map((performer) => (
                           <tr key={performer.id} className="text-sbg-ink hover:bg-sbg-lilac-50">
-                            <td className="px-4 py-3 font-mono font-semibold text-[#92400e]">{getAwardTitle(performer.rank)}</td>
+                            <td className="px-4 py-3 font-mono font-semibold ad-tone-warn">{getAwardTitle(performer.rank)}</td>
                             <td className="px-4 py-3">
                               <span className="block font-semibold text-sbg-ink">{performer.fullName}</span>
                               <span className="text-[10px] text-sbg-ink-3">Roll: {performer.rollNo}</span>
@@ -2268,7 +2271,7 @@ function AdminPageContent() {
                             <td className="px-4 py-3">
                               {performer.certificateId ? (
                                 <div>
-                                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#047857]">Issued</span>
+                                  <span className="block text-[10px] font-semibold uppercase tracking-wider ad-tone-ok">Issued</span>
                                   <div className="mt-1 flex items-center gap-1.5">
                                     <Link href={`/verify/${performer.certificateId}`} target="_blank" className="font-mono text-[11px] text-sbg-lilac-700 hover:underline">
                                       {performer.certificateId}
@@ -2279,7 +2282,7 @@ function AdminPageContent() {
                                       title="Copy Certificate ID"
                                       className="text-sbg-ink-3 hover:text-sbg-ink"
                                     >
-                                      {copiedKey === `top-performer-cert-${performer.id}` ? <Check className="h-3 w-3 text-[#047857]" /> : <Copy className="h-3 w-3" />}
+                                      {copiedKey === `top-performer-cert-${performer.id}` ? <Check className="h-3 w-3 ad-tone-ok" /> : <Copy className="h-3 w-3" />}
                                     </button>
                                   </div>
                                 </div>
@@ -2304,7 +2307,7 @@ function AdminPageContent() {
                                     type="button"
                                     onClick={() => handleIssueTopPerformer(performer)}
                                     disabled={issuingTopPerformerId !== null || issuingAllTopPerformers || deletingTopPerformerId === performer.id}
-                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#92400e]/30 bg-[#fff1dc] px-2.5 text-[11px] font-medium text-[#92400e] hover:bg-[#ffe6c2] disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="ad-btn ad-btn-amber h-8 min-h-0 gap-1.5 rounded-lg px-2.5 text-[11px] font-medium"
                                   >
                                     {issuingTopPerformerId === performer.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Award className="h-3 w-3" />}
                                     Issue Certificate of Excellence
@@ -2314,7 +2317,7 @@ function AdminPageContent() {
                                   type="button"
                                   onClick={() => handleRemoveTopPerformer(performer)}
                                   disabled={deletingTopPerformerId === performer.id || issuingAllTopPerformers || issuingTopPerformerId !== null || sendingTopPerformerId === performer.id}
-                                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#b91c1c]/25 bg-[#fff3f3] px-2.5 text-[11px] font-medium text-[#b91c1c] hover:bg-[#ffe1e1] disabled:opacity-50"
+                                  className="ad-tint-danger inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium hover:brightness-95 disabled:opacity-50"
                                 >
                                   {deletingTopPerformerId === performer.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
                                   
@@ -2326,7 +2329,9 @@ function AdminPageContent() {
                       </tbody>
                     </table>
                   </div>
-<div className="ad-danger-zone flex flex-wrap items-center justify-end gap-3 p-3 sm:p-4">
+<details className="ad-danger-details">
+                <summary>Danger zone</summary>
+                <div className="ad-danger-zone mt-2 flex flex-wrap items-center justify-end gap-3 p-3 sm:p-4">
                 <DeleteAllButton
                   section="top-performers"
                   noun="top performers"
@@ -2337,12 +2342,13 @@ function AdminPageContent() {
                   consequences="Their Certificates of Excellence are deleted too, so those certificate links stop verifying."
                   onDeleted={fetchTopPerformers}
                 />
-</div>
+                </div>
+              </details>
             </section>
                   </div>
 
                   {/* ── ORGANISING TEAM ──────────────────────────── */}
-                  <div id="cert-panel-organisers" role="tabpanel" aria-labelledby="cert-tab-organisers" className={certSection === "organisers" ? "ad-card p-3 sm:p-5 lg:p-6" : "hidden"}>
+                  <div id="cert-panel-organisers" role="tabpanel" aria-labelledby="cert-tab-organisers" className={certSection === "organisers" ? "space-y-4" : "hidden"}>
                     <OrganiserSection
                       key={`org-${currentViewEvent.id}`}
                       eventId={currentViewEvent.id}
@@ -2354,7 +2360,7 @@ function AdminPageContent() {
                   </div>
 
                   {/* ── VOLUNTEERS ───────────────────────────────── */}
-                  <div id="cert-panel-volunteers" role="tabpanel" aria-labelledby="cert-tab-volunteers" className={certSection === "volunteers" ? "ad-card p-3 sm:p-5 lg:p-6" : "hidden"}>
+                  <div id="cert-panel-volunteers" role="tabpanel" aria-labelledby="cert-tab-volunteers" className={certSection === "volunteers" ? "space-y-4" : "hidden"}>
                     <VolunteerSection
                       key={`vol-${currentViewEvent.id}`}
                       eventId={currentViewEvent.id}

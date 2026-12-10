@@ -20,6 +20,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/require-role";
+import { recordAudit } from "@/lib/audit/record";
 import { MEDIA_PORTAL_ROLES, isUuid } from "@/lib/auth/roles";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { canManageUpload } from "@/lib/media/access";
@@ -119,6 +120,11 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   }
 
   refreshPublicPages();
+  await recordAudit(auth.session, {
+    action: "media.item_update",
+    resourceId: row.id,
+    metadata: { from: row.status, to: plan.update.status ?? row.status, eventId: row.event_id },
+  });
   return NextResponse.json(
     { success: true, data: { status: plan.update.status ?? row.status, changed: true } } satisfies ApiResponse,
     { headers: NO_STORE }
@@ -151,5 +157,10 @@ export async function DELETE(_request: NextRequest, context: { params: Promise<{
   if (row.source === "supabase") await removeSupabaseFiles(db, row);
 
   refreshPublicPages();
+  await recordAudit(auth.session, {
+    action: "media.item_delete",
+    resourceId: row.id,
+    metadata: { eventId: row.event_id, source: row.source },
+  });
   return NextResponse.json({ success: true } satisfies ApiResponse, { headers: NO_STORE });
 }

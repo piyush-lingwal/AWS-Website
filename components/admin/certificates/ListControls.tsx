@@ -33,14 +33,14 @@ export function SearchField({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           aria-label={label}
-          className="h-10 w-full rounded-xl border border-sbg-ink/[0.12] bg-white pl-10 pr-9 text-xs text-sbg-ink placeholder:text-sbg-ink-3 transition-colors focus:border-sbg-lilac-600 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          className="h-11 w-full rounded-xl border border-sbg-ink/[0.12] bg-white pl-10 pr-11 text-xs focus-visible:ring-2 focus-visible:ring-sbg-lilac-600 sm:h-10 text-sbg-ink placeholder:text-sbg-ink-3 transition-colors focus:border-sbg-lilac-600 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {value && (
           <button
             type="button"
             onClick={() => onChange("")}
             aria-label="Clear search"
-            className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-sbg-ink-3 hover:bg-sbg-lilac-100 hover:text-sbg-ink"
+            className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer sm:right-0.5 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-sbg-ink-3 hover:bg-sbg-lilac-100 hover:text-sbg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sbg-lilac-600"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -53,13 +53,15 @@ export function SearchField({
   );
 }
 
-export const TOOLBAR_BUTTON =
-  "ad-btn ad-btn-ghost text-xs";
+export const TOOLBAR_BUTTON = "ad-btn ad-btn-ghost text-xs min-h-11 sm:min-h-10";
+
+/** The single main action of a section. */
+export const PrimaryAction = "ad-btn ad-btn-primary text-xs min-h-11 sm:min-h-10";
 
 export function ExportButton({ onClick, disabled, label = "Export" }: { onClick: () => void; disabled?: boolean; label?: string }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} className={TOOLBAR_BUTTON} title={`${label} to CSV`}>
-      <FileSpreadsheet className="h-4 w-4 text-[#047857]" aria-hidden="true" />
+      <FileSpreadsheet className="h-4 w-4 ad-tone-ok" aria-hidden="true" />
       <span>{label}</span>
     </button>
   );
@@ -73,7 +75,7 @@ export function SectionHeading({ title, description, children }: { title: string
         <h2 className="font-lt-display text-lg font-semibold tracking-[-0.035em] text-sbg-ink sm:text-xl">{title}</h2>
         <p className="mt-1 text-xs text-sbg-ink-3">{description}</p>
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="ad-toolbar">{children}</div>}
     </div>
   );
 }

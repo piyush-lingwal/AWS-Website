@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { isRecruitmentOpen } from "@/lib/recruitment";
+import { isRegistrationOpen } from "@/lib/recruitment/server";
+import { notifyEvent } from "@/lib/notifications/server";
 import { sendApplicationConfirmationEmail } from "@/lib/email";
 
 export const runtime = "nodejs";
@@ -67,7 +68,7 @@ function validatePayload(body: Record<string, string>) {
 
 export async function POST(request: Request) {
   try {
-    if (!isRecruitmentOpen()) {
+    if (!(await isRegistrationOpen())) {
       return NextResponse.json(
         { message: "Registrations are currently closed." },
         { status: 403 }
@@ -113,6 +114,7 @@ export async function POST(request: Request) {
     // Handle PDF Resume Upload to Supabase Storage
     const resumeEntry = formData.get("resume");
     let resumeUrl = "";
+    let resumePath = "";
 
     if (resumeEntry && typeof resumeEntry === "object" && "arrayBuffer" in resumeEntry) {
       const file = resumeEntry as File;
@@ -146,6 +148,7 @@ export async function POST(request: Request) {
           if (uploadError) {
             console.error("[Register] Resume upload error:", uploadError);
           } else if (uploadData) {
+            resumePath = storagePath;
             const { data: signedData } = await supabaseAdmin.storage
               .from("resumes")
               .createSignedUrl(storagePath, 60 * 60 * 24 * 365); // 1 year signed URL
@@ -168,6 +171,7 @@ export async function POST(request: Request) {
       phone_number: normalizedPhone,
       roll_number: rollNumber.trim(),
       resume_url: resumeUrl || null,
+      resume_path: resumePath || null, // added by migration 20261122000004; dropped automatically if absent
       course: course.trim(),
       branch: branch?.trim() || "N/A",
       year: year.trim(),
@@ -237,6 +241,14 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
+
+    // Tell the admins (grouped for 10 minutes). Never blocks or fails the registration.
+    await notifyEvent({
+      type: "application_new",
+      actorId: null,
+      params: { name: fullName.trim() },
+      groupScope: "all",
+    });
 
     // Trigger confirmation email asynchronously
     try {

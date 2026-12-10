@@ -4,6 +4,7 @@
 // ============================================================
 
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import type { ApiResponse } from "@/types/certificate";
@@ -78,6 +79,11 @@ export async function PUT(
     );
   }
 
+  await recordAudit(auth.session, {
+    action: "team_member.update",
+    resourceId: id,
+    metadata: { name: data?.name, fields: Object.keys(updatePayload) },
+  });
   return NextResponse.json(
     { success: true, data, message: "Team member updated successfully." } satisfies ApiResponse<TeamMemberRow>,
   );
@@ -130,6 +136,11 @@ export async function DELETE(
     );
   }
 
+  await recordAudit(auth.session, {
+    action: "team_member.delete",
+    resourceId: id,
+    metadata: { name: existingMember.name },
+  });
   return NextResponse.json({
     success: true,
     message: `Team member "${existingMember.name}" removed successfully.`,

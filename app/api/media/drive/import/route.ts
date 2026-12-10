@@ -15,6 +15,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/require-role";
+import { recordAudit } from "@/lib/audit/record";
 import { isUuid, MEDIA_PORTAL_ROLES } from "@/lib/auth/roles";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { parseDriveLink, planDriveImport } from "@/lib/media/drive";
@@ -84,6 +85,13 @@ export async function POST(request: NextRequest) {
     revalidatePath("/gallery", "layout");
   }
 
+  if (plan.rows.length > 0) {
+    await recordAudit(auth.session, {
+      action: "media.drive_import",
+      resourceId: eventId.toLowerCase(),
+      metadata: { count: plan.rows.length, duplicates: plan.duplicates, eventId: eventId.toLowerCase() },
+    });
+  }
   return NextResponse.json(
     {
       success: true,

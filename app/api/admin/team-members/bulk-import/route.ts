@@ -5,6 +5,7 @@
 // ============================================================
 
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import type { ApiResponse } from "@/types/certificate";
@@ -118,6 +119,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  await recordAudit(auth.session, {
+    action: "team_member.bulk_import",
+    metadata: { count: inserted?.length ?? 0, mode },
+  });
   return NextResponse.json(
     {
       success: true,

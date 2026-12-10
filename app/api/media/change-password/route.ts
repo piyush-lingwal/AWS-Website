@@ -17,12 +17,11 @@
 // Passwords are never logged and never echoed back.
 
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { createClient as createSupabase } from "@supabase/supabase-js";
 import { requireRole } from "@/lib/auth/require-role";
+import { recordAudit } from "@/lib/audit/record";
 import { MEDIA_PORTAL_ROLES } from "@/lib/auth/roles";
 import { changePassword, type ChangePasswordPorts } from "@/lib/auth/change-password";
-import { createClient } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import type { ApiResponse } from "@/types/certificate";
 
@@ -76,9 +75,8 @@ export async function POST(request: NextRequest) {
     },
 
     async revokeOtherSessions() {
-      const supabase = createClient(await cookies());
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
+      // Bearer callers (the app) revoke relative to their own token; the website uses its cookie session.
+      const token = auth.session.auth.accessToken;
       if (!token) throw new Error("no access token");
       const { error } = await db.auth.admin.signOut(token, "others");
       if (error) throw new Error(`signOut(others) failed: ${error.message}`);
@@ -93,6 +91,12 @@ export async function POST(request: NextRequest) {
     if (!outcome.flagCleared) {
       console.error("[API/media/change-password] password changed but flag NOT cleared for", user.id);
     }
+    // The password itself is never recorded.
+    await recordAudit(auth.session, {
+      action: "media_account.password_change",
+      resourceId: user.id,
+      metadata: { flagCleared: outcome.flagCleared, otherSessionsRevoked: outcome.otherSessionsRevoked },
+    });
     return NextResponse.json(
       {
         success: true,

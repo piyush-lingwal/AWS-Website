@@ -17,6 +17,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { generateCertificateId } from "@/lib/certificates/id-generator";
 import { getVerificationUrl } from "@/lib/certificates/qr-generator";
@@ -237,6 +238,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     errors: results.filter((r) => r.status === "error").length,
   };
 
+  if (summary.issued > 0) {
+    await recordAudit(auth.session, {
+      action: "volunteer.add",
+      resourceId: event.id,
+      metadata: { count: summary.issued, eventName: event.name, alreadyIssued: summary.alreadyIssued, errors: summary.errors },
+    });
+  }
   return NextResponse.json({ success: true, data: { results, summary } } satisfies ApiResponse, {
     headers: { "Cache-Control": "no-store" },
   });
@@ -273,5 +281,10 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     return fail("No matching volunteer certificate found for this event.", 404);
   }
 
+  await recordAudit(auth.session, {
+    action: "volunteer.remove",
+    resourceId: id.toLowerCase(),
+    metadata: { count: 1, certificateId },
+  });
   return NextResponse.json({ success: true } satisfies ApiResponse, { headers: { "Cache-Control": "no-store" } });
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/auth/roles";
 import type { ApiResponse } from "@/types/certificate";
@@ -94,6 +95,11 @@ export async function DELETE(
       );
     }
 
+    await recordAudit(auth.session, {
+      action: "top_performer.delete",
+      resourceId: topPerformer.id,
+      metadata: { eventId: topPerformer.event_id, certificatesDeleted: deletedCerts?.length ?? 0 },
+    });
     return NextResponse.json({
       success: true,
       message: "Top performer removed successfully.",

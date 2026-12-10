@@ -104,7 +104,7 @@ export function VolunteerSection({ eventId, eventName, eventHasDate, confirm, on
       title="Volunteers"
       description={
         <>
-          Certificates of Volunteering for <span className="text-[#047857]">{eventName}</span>. Each certificate is for this event only.
+          Certificates of Volunteering for <span className="ad-tone-ok">{eventName}</span>. Each certificate is for this event only.
         </>
       }
       listUrl={`/api/admin/events/${eventId}/volunteers`}
@@ -122,7 +122,7 @@ export function VolunteerSection({ eventId, eventName, eventHasDate, confirm, on
       exportRows={volunteerExportRows}
       exportKind="Volunteers"
       emptyText="No volunteers added for this event yet."
-      linkClass="text-[#047857]"
+      linkClass="ad-tone-ok"
       confirm={confirm}
       onCountChange={onCountChange}
     />

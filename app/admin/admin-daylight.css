@@ -48,6 +48,10 @@
   --ad-warn: #92400e;
   --ad-warn-bg: #ffebd3;
   --ad-warn-dot: #d97706;
+  --ad-warn-line: rgba(146, 64, 14, 0.3);
+  --ad-warn-bg-hover: #ffe6c2;
+  --ad-warn-bg-soft: #fff8ec;
+  --ad-ok-line: rgba(4, 120, 87, 0.3);
   --ad-danger: #b91c1c;
   --ad-danger-bg: #ffe1e1;
   --ad-danger-line: rgba(185, 28, 28, 0.28);
@@ -147,6 +151,94 @@ body:has(.admin-daylight) {
   color: var(--ad-danger);
 }
 .ad-btn-danger:hover:not(:disabled) { background: #ffd0d0; }
+
+.ad-btn:focus-visible { outline: 2px solid rgb(var(--sbg-lilac-600)); outline-offset: 2px; }
+.ad-btn-amber {
+  background: var(--ad-warn-bg);
+  border-color: var(--ad-warn-line);
+  color: var(--ad-warn);
+}
+.ad-btn-amber:hover:not(:disabled) { background: var(--ad-warn-bg-hover); }
+.ad-btn-icon-ok { color: var(--ad-ok); }
+.ad-btn-icon-warn { color: var(--ad-warn); }
+
+/* ── Certificates tab: section tabs, toolbar, list, danger disclosure ── */
+.ad-tab-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--sbg-line);
+}
+@media (min-width: 768px) {
+  .ad-tab-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.ad-tab {
+  display: flex;
+  min-height: 44px;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.125rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 2px solid transparent;
+  text-align: left;
+  color: rgb(var(--sbg-ink-2));
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.ad-tab:hover { background: rgb(var(--sbg-lilac-50)); color: rgb(var(--sbg-ink)); }
+.ad-tab[aria-selected="true"] { border-bottom-color: rgb(var(--sbg-lilac-600)); color: rgb(var(--sbg-ink)); }
+.ad-tab:focus-visible { outline: 2px solid rgb(var(--sbg-lilac-600)); outline-offset: -2px; }
+.ad-tab-count { font-variant-numeric: tabular-nums; }
+
+.ad-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.ad-toolbar > * { min-height: 44px; }
+@media (min-width: 640px) {
+  .ad-toolbar > * { min-height: 40px; }
+}
+
+.ad-list { border: 1px solid var(--sbg-line); border-radius: 16px; background: #fff; overflow: hidden; }
+.ad-list > * + * { border-top: 1px solid var(--sbg-line); }
+
+.ad-danger-details > summary {
+  display: flex;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ad-danger);
+}
+.ad-danger-details > summary::-webkit-details-marker { display: none; }
+.ad-danger-details > summary::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 150ms ease;
+}
+.ad-danger-details[open] > summary::before { transform: rotate(45deg); }
+.ad-danger-details > summary:focus-visible { outline: 2px solid rgb(var(--sbg-lilac-600)); outline-offset: 2px; border-radius: 8px; }
+
+/* Amber / green label tones (text on tint, AA) */
+.ad-tone-warn { color: var(--ad-warn); }
+.ad-tone-ok { color: var(--ad-ok); }
+.ad-tone-danger { color: var(--ad-danger); }
+.ad-tint-warn { background: var(--ad-warn-bg); border-color: var(--ad-warn-line); color: var(--ad-warn); }
+.ad-tint-ok { background: var(--ad-ok-bg); border-color: var(--ad-ok-line); color: var(--ad-ok); }
+.ad-tint-danger { background: var(--ad-danger-bg); border-color: var(--ad-danger-line); color: var(--ad-danger); }
+.ad-row-danger:hover:not(:disabled) { background: var(--ad-danger-bg); border-color: var(--ad-danger-line); color: var(--ad-danger); }
+.ad-row-warn:hover:not(:disabled) { background: var(--ad-warn-bg); border-color: var(--ad-warn-line); color: var(--ad-warn); }
+.ad-panel-warn { border: 1px solid var(--ad-warn-line); background: var(--ad-warn-bg-soft); border-radius: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-tab, .ad-danger-details > summary::before { transition: none; }
+}
 
 /* ── Scrollbar ──
    app/globals.css sets a dark ::-webkit-scrollbar site-wide (old theme default).

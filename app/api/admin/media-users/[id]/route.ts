@@ -16,6 +16,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/require-role";
+import { recordAudit } from "@/lib/audit/record";
+import { notifyEvent, actorLabel } from "@/lib/notifications/server";
 import { SUPER_ADMIN_ONLY, isUuid, validateMediaMemberPatch } from "@/lib/auth/roles";
 import { generateTempPassword } from "@/lib/auth/passwords";
 import { getAdminClient } from "@/lib/supabase/admin";
@@ -66,7 +68,7 @@ export async function PATCH(
   // The target must be a media member...
   const member = await db
     .from("media_members")
-    .select("id, active")
+    .select("id, active, email, display_name")
     .eq("id", id)
     .maybeSingle();
 
@@ -138,6 +140,25 @@ export async function PATCH(
     }
   }
 
+  // Never put the temporary password in the audit metadata.
+  await recordAudit(auth.session, {
+    action: "media_user.update",
+    resourceId: id,
+    metadata: {
+      email: member.data.email,
+      change: patch.resetPassword ? "reset_password" : patch.active ? "activate" : "deactivate",
+      active: patch.active ?? member.data.active,
+    },
+  });
+  await notifyEvent({
+    type: "media_account_changed",
+    actorId: auth.session.user.id,
+    params: {
+      actor: actorLabel(auth.session),
+      change: patch.resetPassword ? "reset the password of" : patch.active ? "activated" : "deactivated",
+      member: member.data.display_name ?? "a member",
+    },
+  });
   return NextResponse.json(
     {
       success: true,
@@ -180,7 +201,7 @@ export async function DELETE(
     );
   }
 
-  const member = await db.from("media_members").select("id").eq("id", id).maybeSingle();
+  const member = await db.from("media_members").select("id, email, display_name").eq("id", id).maybeSingle();
   if (member.error) {
     console.error("[API/admin/media-users] lookup error:", member.error.message);
     return NextResponse.json(
@@ -219,6 +240,16 @@ export async function DELETE(
     );
   }
 
+  await recordAudit(auth.session, {
+    action: "media_user.delete",
+    resourceId: id,
+    metadata: { email: member.data.email },
+  });
+  await notifyEvent({
+    type: "media_account_changed",
+    actorId: auth.session.user.id,
+    params: { actor: actorLabel(auth.session), change: "deleted", member: member.data.display_name ?? "a member" },
+  });
   return NextResponse.json(
     { success: true, data: { id } } satisfies ApiResponse,
     { headers: { "Cache-Control": "no-store" } }

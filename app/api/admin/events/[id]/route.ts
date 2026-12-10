@@ -4,6 +4,8 @@
 // ============================================================
 
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
+import { notifyEvent, actorLabel } from "@/lib/notifications/server";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { isMissingColumnError, THEME_MIGRATION_HINT } from "@/lib/certificates/event-theme";
@@ -245,6 +247,16 @@ export async function PUT(
     updatedEvent = data;
   }
 
+  await recordAudit(auth.session, {
+    action: "event.update",
+    resourceId: id,
+    metadata: {
+      name: updatedEvent?.name,
+      fields: Object.keys(updatePayload),
+      setAsActive: Boolean(body.setAsActive),
+      ...(body.attendanceOpen !== undefined ? { attendanceOpen: body.attendanceOpen } : {}),
+    },
+  });
   return NextResponse.json(
     { success: true, data: updatedEvent, message: "Event updated successfully." } satisfies ApiResponse<DbEvent | null>,
   );
@@ -316,6 +328,16 @@ export async function DELETE(
     );
   }
 
+  await recordAudit(auth.session, {
+    action: "event.delete",
+    resourceId: id,
+    metadata: { name: existingEvent.name },
+  });
+  await notifyEvent({
+    type: "event_deleted",
+    actorId: auth.session.user.id,
+    params: { actor: actorLabel(auth.session), eventName: existingEvent.name },
+  });
   return NextResponse.json({
     success: true,
     message: `Event "${existingEvent.name}" deleted successfully.`,

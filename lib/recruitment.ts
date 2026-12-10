@@ -1,32 +1,9 @@
 import { RECRUITMENT_CONFIG, RecruitmentConfig, RecruitmentStatus } from "@/config/recruitment";
+import { parseDateString, resolveRecruitmentStatus } from "./recruitment/resolve";
 
-/**
- * Parse a date string supporting:
- * - DD-MM-YYYY HH:mm:ss (e.g., "26-07-2026 00:00:00")
- * - DD-MM-YYYY (e.g., "26-07-2026")
- * - ISO string or standard JS Date strings
- */
-export function parseDateString(dateStr: string): Date {
-  if (!dateStr) return new Date();
-
-  const trimmed = dateStr.trim();
-
-  // Match DD-MM-YYYY or DD-MM-YYYY HH:mm:ss
-  const ddmmyyyyMatch = trimmed.match(/^(\d{2})-(\d{2})-(\d{4})(?:\s+(\d{2}):(\d{2}):(\d{2}))?$/);
-  if (ddmmyyyyMatch) {
-    const day = parseInt(ddmmyyyyMatch[1], 10);
-    const month = parseInt(ddmmyyyyMatch[2], 10) - 1; // 0-indexed
-    const year = parseInt(ddmmyyyyMatch[3], 10);
-    const hour = ddmmyyyyMatch[4] ? parseInt(ddmmyyyyMatch[4], 10) : 0;
-    const minute = ddmmyyyyMatch[5] ? parseInt(ddmmyyyyMatch[5], 10) : 0;
-    const second = ddmmyyyyMatch[6] ? parseInt(ddmmyyyyMatch[6], 10) : 0;
-    return new Date(year, month, day, hour, minute, second);
-  }
-
-  // Fallback to standard JS Date parser (for ISO dates, etc.)
-  const parsed = new Date(trimmed);
-  return isNaN(parsed.getTime()) ? new Date() : parsed;
-}
+// The parsing and status rules live in the pure module lib/recruitment/resolve.ts.
+// Server code that needs the live switch uses lib/recruitment/server.ts instead.
+export { parseDateString };
 
 /**
  * Format a Date or Date string to "DD-MM-YYYY HH:mm:ss" or "DD-MM-YYYY".
@@ -59,31 +36,21 @@ export function getRecruitmentConfig(): RecruitmentConfig {
 }
 
 /**
- * Determine the effective recruitment status ("upcoming", "open", or "closed").
- * Supports manual override from statusMode, or automatically evaluates dates.
+ * Effective recruitment status from the ENVIRONMENT fallback only ("upcoming", "open" or "closed").
+ * Live code should prefer getRecruitmentState() in lib/recruitment/server.ts, which reads the
+ * admin switch (site_config) first. In auto mode the status is "closed" after the end date.
  */
 export function getRecruitmentStatus(nowDate: Date = new Date()): RecruitmentStatus {
   const config = getRecruitmentConfig();
   const mode = config.statusMode ? String(config.statusMode).trim().toLowerCase() : "";
-
-  // If manual override is specified (and not "auto"), respect it immediately
-  if (mode === "open" || mode === "closed" || mode === "upcoming") {
-    return mode as RecruitmentStatus;
-  }
-
-  const now = nowDate.getTime();
-  const start = parseDateString(config.registrationStartDate).getTime();
-  const end = parseDateString(config.registrationEndDate).getTime();
-
-  if (now < start) {
-    return "upcoming";
-  }
-
-  if (now >= start && now <= end) {
-    return "open";
-  }
-
-  return "open";
+  return resolveRecruitmentStatus(
+    {
+      statusMode: mode === "open" || mode === "closed" || mode === "upcoming" ? mode : "auto",
+      registrationStartDate: config.registrationStartDate,
+      registrationEndDate: config.registrationEndDate,
+    },
+    nowDate
+  );
 }
 
 /**

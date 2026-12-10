@@ -14,6 +14,7 @@
 // ============================================================
 
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { generateCertificatePdf } from "@/lib/certificates/pdf-generator";
@@ -170,6 +171,11 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      await recordAudit(auth.session, {
+        action: "certificate.email_send",
+        resourceId: cert.certificate_id,
+        metadata: { count: 1, eventName: cert.event_name_snapshot },
+      });
       return NextResponse.json(
         {
           success: true,
@@ -278,6 +284,11 @@ export async function POST(request: NextRequest) {
         }
       }
 
+      await recordAudit(auth.session, {
+        action: "certificate.email_send",
+        resourceId: eventId,
+        metadata: { count: sentCount, failed: failedCount, eventId },
+      });
       return NextResponse.json(
         {
           success: true,

@@ -185,7 +185,7 @@ export function TeamCertificateSection<T extends TeamRow>({
 
       <SearchField value={query} onChange={setQuery} placeholder={searchPlaceholder} shown={shown.length} total={rows.length} />
 
-      {/* Phones: one card per person */}
+      {/* Phones: one bordered list, one row per person */}
       <div className="md:hidden">
         {loading ? (
           <CardsSkeleton count={3} label={`Loading ${title}`} />
@@ -194,9 +194,9 @@ export function TeamCertificateSection<T extends TeamRow>({
             {rows.length === 0 ? emptyText : "Nobody matches this search."}
           </p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="ad-list">
             {shown.map((row, i) => (
-              <li key={`m-${row.certificateId}`} className="space-y-3 rounded-2xl border border-sbg-ink/[0.12] bg-white/60 p-4">
+              <li key={`m-${row.certificateId}`} className="space-y-3 p-4">
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-sbg-ink">
@@ -208,7 +208,7 @@ export function TeamCertificateSection<T extends TeamRow>({
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <Link href={`/verify/${row.certificateId}`} target="_blank" className={`flex min-h-10 items-center truncate font-mono text-xs ${linkClass}`}>
+                  <Link href={`/verify/${row.certificateId}`} target="_blank" className={`flex min-h-11 items-center truncate font-mono text-xs ${linkClass}`}>
                     {row.certificateId}
                   </Link>
                   <div className="flex shrink-0 items-center gap-2">
@@ -216,7 +216,7 @@ export function TeamCertificateSection<T extends TeamRow>({
                       href={`/api/certificates/${row.certificateId}`}
                       download={`${row.certificateId}.pdf`}
                       aria-label={`Download certificate ${row.certificateId}`}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-sbg-ink/[0.08] bg-white/60 text-sbg-ink-2"
+                      className="flex h-11 w-11 items-center justify-center rounded-lg border border-sbg-ink/[0.08] bg-white/60 text-sbg-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sbg-lilac-600"
                     >
                       <Download className="h-4 w-4" />
                     </a>
@@ -225,7 +225,7 @@ export function TeamCertificateSection<T extends TeamRow>({
                       onClick={() => revoke(row)}
                       disabled={busyId === row.certificateId}
                       aria-label={`Remove certificate ${row.certificateId}`}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-sbg-ink/[0.08] bg-white/60 text-sbg-ink-3 disabled:opacity-40"
+                      className="flex h-11 w-11 items-center justify-center rounded-lg border border-sbg-ink/[0.08] bg-white/60 text-sbg-ink-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sbg-lilac-600 disabled:opacity-40"
                     >
                       {busyId === row.certificateId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                     </button>
@@ -290,7 +290,7 @@ export function TeamCertificateSection<T extends TeamRow>({
                         type="button"
                         onClick={() => revoke(row)}
                         disabled={busyId === row.certificateId}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-sbg-ink/[0.08] bg-white/60 text-sbg-ink-3 transition-colors hover:border-[#b91c1c]/40 hover:bg-[#ffe1e1] hover:text-[#b91c1c] disabled:opacity-40"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-sbg-ink/[0.08] bg-white/60 text-sbg-ink-3 transition-colors ad-row-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sbg-lilac-600 disabled:opacity-40"
                         title="Remove certificate"
                       >
                         {busyId === row.certificateId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
@@ -304,18 +304,21 @@ export function TeamCertificateSection<T extends TeamRow>({
         </table>
       </div>
 
-      <div className="ad-danger-zone flex flex-wrap items-center justify-end gap-3 p-3 sm:p-4">
-        <DeleteAllButton
-          section={bulkSection}
-          noun={`${noun}' certificates`}
-          count={rows.length}
-          eventId={eventId}
-          scope={`for "${eventName}"`}
-          disabled={loading}
-          consequences="Their verification links stop working. Participants and other certificates are kept."
-          onDeleted={load}
-        />
-</div>
+      <details className="ad-danger-details">
+        <summary>Danger zone</summary>
+        <div className="ad-danger-zone mt-2 flex flex-wrap items-center justify-end gap-3 p-3 sm:p-4">
+          <DeleteAllButton
+            section={bulkSection}
+            noun={`${noun}' certificates`}
+            count={rows.length}
+            eventId={eventId}
+            scope={`for "${eventName}"`}
+            disabled={loading}
+            consequences="Their verification links stop working. Participants and other certificates are kept."
+            onDeleted={load}
+          />
+        </div>
+      </details>
     </section>
   );
 }

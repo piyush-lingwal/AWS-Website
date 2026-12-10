@@ -25,6 +25,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-admin";
+import { recordAudit } from "@/lib/audit/record";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { generateCertificateId } from "@/lib/certificates/id-generator";
 import { getVerificationUrl } from "@/lib/certificates/qr-generator";
@@ -214,6 +215,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     errors: results.filter((r) => r.status === "error").length,
   };
 
+  if (summary.imported > 0) {
+    await recordAudit(auth.session, {
+      action: "event.participants_import",
+      resourceId: event.id,
+      metadata: { count: summary.imported, eventName: event.name, alreadyAdded: summary.alreadyAdded, errors: summary.errors },
+    });
+  }
   return NextResponse.json({ success: true, data: { results, summary } } satisfies ApiResponse, {
     headers: { "Cache-Control": "no-store" },
   });
