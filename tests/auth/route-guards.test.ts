@@ -119,3 +119,24 @@ test("the cron route checks the cron secret", () => {
   const cron = routes.find((r) => r.rel === "cron/media-cleanup/route.ts")!;
   assert.match(cron.src, /checkCronAuth\(/);
 });
+
+test("admin-users route is super-admin-only on every handler", () => {
+  const route = routes.find((r) => r.rel === "admin/admin-users/route.ts");
+  assert.ok(route, "admin/admin-users/route.ts is missing");
+  const hs = handlers(route.src);
+  assert.deepEqual(hs.map((h) => h.method).sort(), ["GET", "POST"]);
+  for (const h of hs) {
+    assert.match(h.body, /requireRole\(SUPER_ADMIN_ONLY\)/, `${h.method} must require SUPER_ADMIN_ONLY`);
+    assert.ok(!/allowPasswordChangePending/.test(h.body), `${h.method} must not skip the password-change gate`);
+  }
+});
+
+test("admin-users POST never logs or audits the temporary password and rolls back on failure", () => {
+  const route = routes.find((r) => r.rel === "admin/admin-users/route.ts")!;
+  const post = handlers(route.src).find((h) => h.method === "POST")!;
+  assert.ok(!/console\.\w+\([^)]*(password|temporaryPassword)/i.test(post.body), "password reaches a log call");
+  const audits = [...post.body.matchAll(/recordAudit\([\s\S]*?\}\);/g)].map((m) => m[0]);
+  assert.ok(audits.length > 0 && audits.every((a) => !/assword/.test(a)), "password reaches audit metadata");
+  assert.match(post.body, /must_change_password:\s*true/);
+  assert.match(post.body, /auth\.admin\.deleteUser\(/);
+});

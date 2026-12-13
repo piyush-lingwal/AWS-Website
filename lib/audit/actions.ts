@@ -205,6 +205,15 @@ export const AUDIT_ACTIONS = {
   "media.item_update": { resourceType: "media_item", label: "Media item updated", sentence: () => "Updated a media item" },
   "media.item_delete": { resourceType: "media_item", label: "Media item deleted", sentence: () => "Deleted a media item" },
   "media.upload_complete": { resourceType: "media_item", label: "Media uploaded", sentence: counted("Uploaded", "media item", "media items", "to") },
+  "admin_user.create": {
+    resourceType: "admin_user",
+    label: "Created admin account",
+    sentence: (m) => {
+      const email = quoted(str(m, "email"));
+      const as = m.role === "super_admin" ? "Super admin" : m.role === "admin" ? "Admin" : null;
+      return `Created an admin account${email ? ` for ${email}` : ""}${as ? ` (as ${as})` : ""}`;
+    },
+  },
   "app_release.announce": {
     resourceType: "app_release",
     label: "Update announced",

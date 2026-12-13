@@ -104,6 +104,16 @@ test("sanitizeMetadata does not mutate its input", () => {
   assert.deepEqual(input, { password: "p", name: "n" });
 });
 
+test("admin_user.create is catalogued and its sentence never needs a password", () => {
+  assert.equal(isAuditAction("admin_user.create"), true);
+  assert.equal(AUDIT_ACTIONS["admin_user.create"].label, "Created admin account");
+  assert.equal(AUDIT_ACTIONS["admin_user.create"].resourceType, "admin_user");
+  assert.equal(describe("admin_user.create", { email: "a@b.co", role: "admin" }), "Created an admin account for “a@b.co” (as Admin)");
+  assert.equal(describe("admin_user.create", { email: "a@b.co", role: "super_admin" }), "Created an admin account for “a@b.co” (as Super admin)");
+  assert.equal(describe("admin_user.create", {}), "Created an admin account");
+  assert.deepEqual(sanitizeMetadata({ email: "a@b.co", temporaryPassword: "x" }), { email: "a@b.co" });
+});
+
 test("app_release.announce sentences cover APK and OTA, singular and plural", () => {
   assert.equal(AUDIT_ACTIONS["app_release.announce"].label, "Update announced");
   assert.equal(describe("app_release.announce", { kind: "apk", versionName: "1.0.1", created: 3 }), "Announced app version 1.0.1 (3 people notified)");
