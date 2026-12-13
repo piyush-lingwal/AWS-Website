@@ -85,6 +85,42 @@ export function validateMediaMemberInput(body: unknown): Validation<MediaMemberI
   return { ok: true, value: { email: cleanEmail, displayName: cleanName } };
 }
 
+// ------------------------------------------------------------
+// Admin accounts (super-admin "admin users" API)
+// ------------------------------------------------------------
+
+export type AdminAccountRole = "admin" | "super_admin";
+export const ADMIN_ACCOUNT_ROLES: readonly AdminAccountRole[] = ["admin", "super_admin"];
+
+export interface AdminAccountInput {
+  email: string;
+  displayName: string;
+  role: AdminAccountRole;
+}
+
+export function validateAdminAccountInput(body: unknown): Validation<AdminAccountInput> {
+  const base = validateMediaMemberInput(body);
+  if (!base.ok) return base;
+  const { role } = body as Record<string, unknown>;
+  let cleanRole: AdminAccountRole = "admin";
+  if (role !== undefined) {
+    if (typeof role !== "string" || !ADMIN_ACCOUNT_ROLES.includes(role as AdminAccountRole)) {
+      return { ok: false, error: "Role must be Admin or Super admin." };
+    }
+    cleanRole = role as AdminAccountRole;
+  }
+  return { ok: true, value: { ...base.value, role: cleanRole } };
+}
+
+/** True only when app_metadata.must_change_password is exactly `true`. */
+export function adminMustChangePassword(appMetadata: unknown): boolean {
+  return (
+    typeof appMetadata === "object" &&
+    appMetadata !== null &&
+    (appMetadata as Record<string, unknown>).must_change_password === true
+  );
+}
+
 export interface MediaMemberPatch {
   active?: boolean;
   resetPassword?: boolean;
