@@ -165,6 +165,14 @@ export const AUDIT_ACTIONS = {
       return who ? `Deleted the application of ${who}` : "Deleted an application";
     },
   },
+  "application.delete_all": {
+    resourceType: "application",
+    label: "Deleted all registrations",
+    sentence: (m) => {
+      const n = num(m, "count");
+      return n === null ? "Deleted all registrations" : `Deleted all registrations (${plural(n, "application", "applications")})`;
+    },
+  },
   "media_user.create": { resourceType: "media_member", label: "Media account created", sentence: (m) => { const q = quoted(str(m, "email")); return q ? `Created a media account for ${q}` : "Created a media account"; } },
   "media_user.update": {
     resourceType: "media_member",
@@ -178,6 +186,14 @@ export const AUDIT_ACTIONS = {
     },
   },
   "media_user.delete": { resourceType: "media_member", label: "Media account deleted", sentence: (m) => { const q = quoted(str(m, "email")); return q ? `Deleted the media account ${q}` : "Deleted a media account"; } },
+  "event.cover_change": {
+    resourceType: "event",
+    label: "Changed event cover",
+    sentence: (m) => {
+      const q = quoted(str(m, "eventName"));
+      return q ? `Changed the cover of ${q}` : "Changed an event cover";
+    },
+  },
   "media_account.password_change": { resourceType: "media_member", label: "Password changed", sentence: () => "Changed their own password" },
   "media.drive_import": {
     resourceType: "media_item",
