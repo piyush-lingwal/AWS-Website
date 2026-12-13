@@ -103,6 +103,32 @@ export function isSessionRevoked(
   return true;
 }
 
+type DeviceRevocation = { revoked_at: string | null; auth_session_id: string | null };
+
+export interface RevocationLookups {
+  /** This user's app_devices rows whose auth_session_id is `sessionId`. */
+  devicesForSession: (sessionId: string) => Promise<DeviceRevocation[]>;
+  /** This user's app_devices row for `installationId`, or null. */
+  deviceForInstallation: (installationId: string) => Promise<DeviceRevocation | null>;
+}
+
+/**
+ * True when the request's session was revoked. Keyed by the session id of the
+ * validated token, so leaving out or faking X-Installation-Id changes nothing.
+ * The installation header is used only when the token carries no session id.
+ */
+export async function isRequestRevoked(
+  auth: { sessionId: string | null; installationId: string | null },
+  lookups: RevocationLookups
+): Promise<boolean> {
+  if (auth.sessionId) {
+    const sessionId = auth.sessionId;
+    return (await lookups.devicesForSession(sessionId)).some((d) => isSessionRevoked(d, sessionId));
+  }
+  if (auth.installationId) return isSessionRevoked(await lookups.deviceForInstallation(auth.installationId), null);
+  return false;
+}
+
 export type Validation<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export interface ReleaseInput {
