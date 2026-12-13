@@ -2,7 +2,11 @@
 // POST /api/media/uploads/init   — start an upload   (media members + admins)
 // ============================================================
 //
-// Body: { eventId, purpose?: "gallery" | "cover", target?: "s3" | "supabase", files: [{ type, size }] }
+// Body: { eventId, purpose?: "gallery" | "cover", target?: "s3" | "supabase", replace?: boolean, files: [{ type, size }] }
+//
+// `target` is admin-only: media members are pinned to MEMBER_MEDIA_TARGET and
+// get 403 if they ask for another. `replace` (cover only) soft-deletes the
+// event's current cover so the new one can take its place (no 409).
 //
 // What it does, in order:
 //   1. Auth (requireRole) and body validation (lib/media/validate.ts)
@@ -19,6 +23,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/require-role";
 import { MEDIA_PORTAL_ROLES } from "@/lib/auth/roles";
+import { recordAudit } from "@/lib/audit/record";
+import { uploadTargetFor } from "@/lib/media/access";
+import { releaseCoverSlot } from "@/lib/media/cover";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { getStorage, signUpload, type SignedUpload } from "@/lib/storage/s3";
 import { signSupabaseUpload } from "@/lib/storage/supabase-storage";
@@ -45,7 +52,16 @@ export async function POST(request: NextRequest) {
     return fail("Invalid JSON body.", 400);
   }
 
-  const parsed = validateInitRequest(body);
+  // Media members cannot choose the storage: the server pins it.
+  const requestedTarget =
+    typeof body === "object" && body !== null ? (body as Record<string, unknown>).target : undefined;
+  const targetRule = uploadTargetFor(auth.session.role, requestedTarget);
+  if (!targetRule.ok) return fail(targetRule.error, 403);
+  const parsed = validateInitRequest(
+    targetRule.value !== undefined && typeof body === "object" && body !== null
+      ? { ...body, target: targetRule.value }
+      : body
+  );
   if (!parsed.ok) return fail(parsed.error, 400);
   const req = parsed.value;
 
@@ -81,6 +97,22 @@ export async function POST(request: NextRequest) {
     return fail("Too many unfinished uploads. Finish or wait for them to expire, then try again.", 429);
   }
 
+  // Replacing a cover: free the slot by soft-deleting the current cover.
+  if (req.purpose === "cover" && req.replace) {
+    try {
+      await releaseCoverSlot(db, req.eventId);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : "unknown";
+      console.error("[API/media/init] Cover replace error:", reason);
+      await recordAudit(auth.session, {
+        action: "event.cover_change",
+        resourceId: req.eventId,
+        result: "FAILURE",
+        metadata: { eventId: req.eventId, reason },
+      });
+      return fail("Could not replace the cover.", 500);
+    }
+  }
   // A cover abandoned before its upload link expired would block the event's
   // single cover slot forever. Release stale ones (conditional: pending only).
   if (req.purpose === "cover") {

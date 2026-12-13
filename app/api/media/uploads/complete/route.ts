@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
 
   const rowsRes = await db
     .from("media_items")
-    .select("id, event_id, uploaded_by, kind, mime_type, size_bytes, original_key, status, source")
+    .select("id, event_id, uploaded_by, kind, mime_type, size_bytes, original_key, status, source, purpose")
     .in("id", ids)
     .in("source", ["s3", "supabase"]) // Drive items need no completion
     .is("deleted_at", null);
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
     console.error("[API/media/complete] Row lookup error:", rowsRes.error.message);
     return fail("Failed to complete the upload.", 500);
   }
-  const rows = rowsRes.data as Array<CompletionRow & { source: "s3" | "supabase" }>;
+  const rows = rowsRes.data as Array<CompletionRow & { source: "s3" | "supabase"; purpose: string }>;
   const byId = new Map(rows.map((r) => [r.id, r]));
 
   // Same pipeline for both storages: only the file operations differ.
@@ -109,6 +109,30 @@ export async function POST(request: NextRequest) {
       action: "media.upload_complete",
       metadata: { count: accepted, requested: ids.length },
     });
+    // A new cover changes the public site, so audit it and refresh the cached pages.
+    const covers = results.filter(
+      (r) => r.state === "accepted" && byId.get(r.mediaId)?.purpose === "cover"
+    );
+    if (covers.length > 0) {
+      const coverEventIds = [...new Set(covers.map((r) => byId.get(r.mediaId)?.event_id).filter((v): v is string => !!v))];
+      const coverNames = new Map<string, string>();
+      if (coverEventIds.length > 0) {
+        const { data: evs } = await db.from("events").select("id, name").in("id", coverEventIds);
+        for (const e of evs ?? []) coverNames.set(e.id as string, e.name as string);
+      }
+      for (const r of covers) {
+        const row = byId.get(r.mediaId);
+        if (!row) continue;
+        await recordAudit(auth.session, {
+          action: "event.cover_change",
+          resourceId: row.event_id,
+          result: "SUCCESS",
+          metadata: { eventName: coverNames.get(row.event_id), mediaId: row.id, source: row.source },
+        });
+      }
+      revalidatePath("/");
+      revalidatePath("/events");
+    }
     // Tell the admins (grouped per event and uploader for 10 minutes) when a media
     // team member uploaded. Admins who upload themselves do not notify each other.
     if (auth.session.role === "media_manager") {

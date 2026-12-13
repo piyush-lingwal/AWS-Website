@@ -46,6 +46,11 @@ export const ALLOWED_EXTENSIONS: readonly string[] = Object.values(ALLOWED_TYPES
 /** Where an upload is stored. Supabase is the stop-gap until S3 is set up. */
 export type MediaTarget = "s3" | "supabase";
 export const MEDIA_TARGETS: readonly MediaTarget[] = ["s3", "supabase"];
+/**
+ * Where media members' uploads are stored. Members cannot choose: the server
+ * pins it. Supabase is the current effective default; flip to "s3" when S3 is live.
+ */
+export const MEMBER_MEDIA_TARGET: MediaTarget = "supabase";
 
 /** Supabase's free plan caps one upload at 50 MB, so videos there are limited to that. */
 export const SUPABASE_VIDEO_MAX_BYTES = 50 * MB;

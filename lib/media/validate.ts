@@ -34,6 +34,8 @@ export interface ValidInitRequest {
   eventId: string;
   purpose: MediaPurpose;
   target: MediaTarget;
+  /** True when a new cover should replace the existing one. */
+  replace: boolean;
   files: ValidFile[];
 }
 
@@ -45,7 +47,7 @@ export function validateInitRequest(body: unknown): Validation<ValidInitRequest>
   if (typeof body !== "object" || body === null) {
     return { ok: false, error: "Invalid request body." };
   }
-  const { eventId, purpose, files, target } = body as Record<string, unknown>;
+  const { eventId, purpose, files, target, replace } = body as Record<string, unknown>;
 
   if (typeof eventId !== "string" || !isUuid(eventId)) {
     return { ok: false, error: "A valid event is required." };
@@ -67,6 +69,12 @@ export function validateInitRequest(body: unknown): Validation<ValidInitRequest>
     cleanTarget = target as MediaTarget;
   }
 
+  if (replace !== undefined && typeof replace !== "boolean") {
+    return { ok: false, error: "`replace` must be true or false." };
+  }
+  if (replace === true && cleanPurpose !== "cover") {
+    return { ok: false, error: "Only a cover can be replaced." };
+  }
   if (!Array.isArray(files) || files.length === 0) {
     return { ok: false, error: "Choose at least one file." };
   }
@@ -105,7 +113,7 @@ export function validateInitRequest(body: unknown): Validation<ValidInitRequest>
     }
   }
 
-  return { ok: true, value: { eventId: eventId.toLowerCase(), purpose: cleanPurpose, target: cleanTarget, files: valid } };
+  return { ok: true, value: { eventId: eventId.toLowerCase(), purpose: cleanPurpose, target: cleanTarget, replace: replace === true, files: valid } };
 }
 
 /** Caption for PATCH /api/media/items/[id]. Empty string clears it. */
