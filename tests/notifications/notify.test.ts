@@ -123,7 +123,7 @@ test("a lost insert race folds into the winning row", async () => {
 test("no recipients means nothing happens", async () => {
   const { deps, store, delivered } = makeDeps(["actor"]);
   const res = await notify(deps, { type: "bulk_deleted", actorId: "actor", params: {} });
-  assert.deepEqual(res, { recipients: 0, created: 0, grouped: 0 });
+  assert.deepEqual(res, { recipients: 0, created: 0, grouped: 0, duplicates: 0, failed: 0 });
   assert.equal(store.size, 0);
   assert.equal(delivered.length, 0);
 });
@@ -141,4 +141,36 @@ test("notify never throws: recipient lookup, per-recipient and push failures are
   const res2 = await notify(c.deps, { type: "bulk_deleted", actorId: null, params: {} });
   assert.equal(res2.created, 1);
   assert.ok(c.warnings.some((w) => /push/.test(w)));
+});
+test("a dedupe key announces once per recipient and skips repeats", async () => {
+  const { deps, store, delivered } = makeDeps(["a", "b"]);
+  const input = { type: "app_update" as const, actorId: null, params: { kind: "apk", version: "1.0.1" }, dedupeKey: "app_update:apk:2" };
+  const first = await notify(deps, input);
+  assert.deepEqual([first.created, first.duplicates, first.failed], [2, 0, 0]);
+  assert.equal(store.size, 2);
+  assert.equal([...store.values()][0].group_key, "app_update:apk:2");
+  const second = await notify(deps, input);
+  assert.deepEqual([second.created, second.duplicates], [0, 2]);
+  assert.equal(store.size, 2);
+  assert.equal(delivered.length, 1, "no second push");
+  assert.ok([...store.values()].every((r) => r.group_count === 1));
+});
+
+test("a dedupe key that loses an insert race is skipped, not bumped", async () => {
+  const { deps, store, delivered } = makeDeps(["a"], { insert: async () => null });
+  const res = await notify(deps, { type: "app_update", actorId: null, params: { kind: "ota" }, dedupeKey: "app_update:ota:x" });
+  assert.deepEqual([res.created, res.duplicates, res.grouped], [0, 1, 0]);
+  assert.equal(store.size, 0);
+  assert.equal(delivered.length, 0);
+});
+
+test("an insert that throws is counted as failed", async () => {
+  const { deps, delivered } = makeDeps(["a", "b"], {
+    insert: async () => {
+      throw new Error("23514");
+    },
+  });
+  const res = await notify(deps, { type: "app_update", actorId: null, params: { kind: "ota" }, dedupeKey: "app_update:ota:x" });
+  assert.deepEqual([res.recipients, res.created, res.failed], [2, 0, 2]);
+  assert.equal(delivered.length, 0);
 });

@@ -19,7 +19,7 @@
 import { Expo, type ExpoPushMessage } from "expo-server-sdk";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { buildNotification, isNotificationType, type NotificationType } from "./catalogue";
-import { notify, type NotifyDeps, type NotifyInput, type NotificationRow } from "./notify";
+import { notify, type NotifyDeps, type NotifyInput, type NotifyResult, type NotificationRow } from "./notify";
 import {
   buildPushMessage,
   pushNotifications,
@@ -56,7 +56,13 @@ function notifyDeps(db: Db): NotifyDeps {
       if (audience === "super_admins") q = q.eq("role", "super_admin");
       const { data, error } = await q;
       if (error) throw error;
-      return (data ?? []).map((r) => r.id as string);
+      const ids = (data ?? []).map((r) => r.id as string);
+      if (audience === "everyone") {
+        const media = await db.from("media_members").select("id").eq("active", true);
+        if (media.error) throw media.error;
+        ids.push(...(media.data ?? []).map((r) => r.id as string));
+      }
+      return ids;
     },
     async findByGroupKey(recipientId, groupKey) {
       const { data, error } = await db
@@ -248,18 +254,20 @@ function pushDeps(db: Db): PushDeps {
 
 // ---------- public API ----------
 
-/** Create inbox rows (and push) for one event. Never throws. */
-export async function notifyEvent(input: NotifyInput): Promise<void> {
+/** Create inbox rows (and push) for one event. Never throws. Returns the counts. */
+export async function notifyEvent(input: NotifyInput): Promise<NotifyResult> {
+  const empty: NotifyResult = { recipients: 0, created: 0, grouped: 0, duplicates: 0, failed: 0 };
   try {
     const db = getAdminClient();
-    if (!db) return;
+    if (!db) return empty;
     const push = pushDeps(db);
-    await notify(
+    return await notify(
       { ...notifyDeps(db), deliver: async (rows: NotificationRow[]) => void (await pushNotifications(push, rows)) },
       input
     );
   } catch (err) {
     warn("notifyEvent failed", err);
+    return empty;
   }
 }
 

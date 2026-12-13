@@ -21,7 +21,7 @@ export const MAX_BODY = 500;
 /** Notifications of a groupable type that arrive inside this window share one row. */
 export const GROUP_WINDOW_MS = 10 * 60 * 1000;
 
-export type NotificationAudience = "admins" | "super_admins";
+export type NotificationAudience = "admins" | "super_admins" | "everyone";
 export type PushChannel = "activity" | "admin_alerts";
 export type NotificationParams = Record<string, string | number | null | undefined>;
 
@@ -129,8 +129,22 @@ export const NOTIFICATION_TYPES = {
     title: (p) => `Media account ${s(p, "change", "changed")}`,
     body: (p) => `${s(p, "actor", "An admin")} ${s(p, "change", "changed")} the media account of ${s(p, "member", "a member")}.`,
   },
+  app_update: {
+    audience: "everyone",
+    channel: "activity",
+    label: "App updates",
+    description: "A new app version or update is ready to install.",
+    grouped: false,
+    link: () => "/app-update",
+    title: (p) => (p.kind === "ota" ? "SBG Admin update ready" : `SBG Admin ${s(p, "version", "update")} is available`),
+    body: (p) =>
+      p.kind === "ota"
+        ? "A new update is ready. Open the app and restart to apply it."
+        : p.mandatory
+          ? "This update is required. Open the app to download it."
+          : "A new version is ready. Open the app to download it.",
+  },
 } satisfies Record<string, Def>;
-
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;
 export const NOTIFICATION_TYPE_LIST = Object.keys(NOTIFICATION_TYPES) as NotificationType[];
 
@@ -182,7 +196,10 @@ export interface PreferenceInfo {
 
 /** The types a user can see and mute: their own audience only. */
 export function preferenceTypesFor(role: string): PreferenceInfo[] {
-  return NOTIFICATION_TYPE_LIST.filter((t) => role === "super_admin" || (role === "admin" && def(t).audience === "admins")).map((t) => ({
+  return NOTIFICATION_TYPE_LIST.filter((t) => {
+    const audience = def(t).audience;
+    return audience === "everyone" || role === "super_admin" || (role === "admin" && audience === "admins");
+  }).map((t) => ({
     type: t,
     label: def(t).label,
     description: def(t).description,

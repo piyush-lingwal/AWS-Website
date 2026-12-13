@@ -104,6 +104,14 @@ test("sanitizeMetadata does not mutate its input", () => {
   assert.deepEqual(input, { password: "p", name: "n" });
 });
 
+test("app_release.announce sentences cover APK and OTA, singular and plural", () => {
+  assert.equal(AUDIT_ACTIONS["app_release.announce"].label, "Update announced");
+  assert.equal(describe("app_release.announce", { kind: "apk", versionName: "1.0.1", created: 3 }), "Announced app version 1.0.1 (3 people notified)");
+  assert.equal(describe("app_release.announce", { kind: "apk", versionName: "1.0.1", created: 1 }), "Announced app version 1.0.1 (1 person notified)");
+  assert.equal(describe("app_release.announce", { kind: "ota", created: 3 }), "Announced an over-the-air update (3 people notified)");
+  assert.equal(describe("app_release.announce", {}), "Announced an app version");
+});
+
 test("event.cover_change sentence names the event when known", () => {
   assert.equal(AUDIT_ACTIONS["event.cover_change"].label, "Changed event cover");
   assert.equal(AUDIT_ACTIONS["event.cover_change"].resourceType, "event");

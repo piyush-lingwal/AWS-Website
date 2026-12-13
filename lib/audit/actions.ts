@@ -205,6 +205,16 @@ export const AUDIT_ACTIONS = {
   "media.item_update": { resourceType: "media_item", label: "Media item updated", sentence: () => "Updated a media item" },
   "media.item_delete": { resourceType: "media_item", label: "Media item deleted", sentence: () => "Deleted a media item" },
   "media.upload_complete": { resourceType: "media_item", label: "Media uploaded", sentence: counted("Uploaded", "media item", "media items", "to") },
+  "app_release.announce": {
+    resourceType: "app_release",
+    label: "Update announced",
+    sentence: (m) => {
+      const version = str(m, "versionName");
+      const what = m.kind === "ota" ? "an over-the-air update" : version ? `app version ${version}` : "an app version";
+      const n = num(m, "created");
+      return n === null ? `Announced ${what}` : `Announced ${what} (${plural(n, "person", "people")} notified)`;
+    },
+  },
 } satisfies Record<string, ActionDef>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

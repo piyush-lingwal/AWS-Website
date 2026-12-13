@@ -15,7 +15,7 @@ import {
 } from "../../lib/notifications/catalogue.ts";
 
 test("every type builds text within the limits and an in-app link", () => {
-  assert.ok(NOTIFICATION_TYPE_LIST.length >= 8);
+  assert.ok(NOTIFICATION_TYPE_LIST.length >= 9);
   for (const type of NOTIFICATION_TYPE_LIST) {
     const n = buildNotification(type, { actor: "A".repeat(400), name: "N".repeat(400), eventName: "E".repeat(400), uploader: "U", summary: "S", change: "reset the password of", state: "off", member: "M" }, 3);
     assert.ok(n.title.length > 0 && n.title.length <= MAX_TITLE, type);
@@ -63,6 +63,19 @@ test("isNotificationType and preference lists", () => {
   assert.equal(isNotificationType("nope"), false);
   assert.equal(isNotificationType(5), false);
   assert.equal(preferenceTypesFor("super_admin").length, NOTIFICATION_TYPE_LIST.length);
-  assert.deepEqual(preferenceTypesFor("admin").map((p) => p.type), ["application_new", "media_uploaded"]);
-  assert.deepEqual(preferenceTypesFor("media_manager"), []);
+  assert.deepEqual(preferenceTypesFor("admin").map((p) => p.type), ["application_new", "media_uploaded", "app_update"]);
+  assert.deepEqual(preferenceTypesFor("media_manager").map((p) => p.type), ["app_update"]);
+});
+test("app_update goes to everyone and words APK and OTA updates", () => {
+  assert.equal(audienceOf("app_update"), "everyone");
+  assert.equal(isGrouped("app_update"), false);
+  const apk = buildNotification("app_update", { kind: "apk", version: "1.0.1" });
+  assert.equal(apk.title, "SBG Admin 1.0.1 is available");
+  assert.equal(apk.body, "A new version is ready. Open the app to download it.");
+  assert.equal(apk.link, "/app-update");
+  assert.equal(apk.channel, "activity");
+  assert.equal(buildNotification("app_update", { kind: "apk", version: "1.0.1", mandatory: 1 }).body, "This update is required. Open the app to download it.");
+  const ota = buildNotification("app_update", { kind: "ota", version: "1.0.1" });
+  assert.equal(ota.title, "SBG Admin update ready");
+  assert.equal(ota.body, "A new update is ready. Open the app and restart to apply it.");
 });
