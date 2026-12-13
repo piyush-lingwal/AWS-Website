@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import {
   MEDIA_PORTAL_ROLES,
   SUPER_ADMIN_ONLY,
+  adminMustChangePassword,
+  validateAdminAccountInput,
   isRoleAllowed,
   isUuid,
   resolvePortalRole,
@@ -96,4 +98,27 @@ test("isUuid only accepts real UUIDs", () => {
   assert.equal(isUuid("not-a-uuid"), false);
   assert.equal(isUuid("3f2b8c1e-9a4d-4e6f-8b1a-2c3d4e5f6a7b; drop table"), false);
   assert.equal(isUuid(""), false);
+});
+
+test("validateAdminAccountInput defaults the role to admin and normalizes input", () => {
+  const r = validateAdminAccountInput({ email: " A@B.co ", displayName: "  Asha   Rao " });
+  assert.deepEqual(r, { ok: true, value: { email: "a@b.co", displayName: "Asha Rao", role: "admin" } });
+});
+
+test("validateAdminAccountInput accepts super_admin and rejects other roles", () => {
+  const ok = validateAdminAccountInput({ email: "a@b.co", displayName: "Asha", role: "super_admin" });
+  assert.equal(ok.ok && ok.value.role, "super_admin");
+  for (const role of ["media_manager", "root", 1, null]) {
+    const r = validateAdminAccountInput({ email: "a@b.co", displayName: "Asha", role });
+    assert.deepEqual(r, { ok: false, error: "Role must be Admin or Super admin." });
+  }
+  assert.equal(validateAdminAccountInput({ email: "nope", displayName: "Asha" }).ok, false);
+  assert.equal(validateAdminAccountInput(null).ok, false);
+});
+
+test("adminMustChangePassword is true only for an explicit true flag", () => {
+  assert.equal(adminMustChangePassword({ must_change_password: true }), true);
+  for (const v of [undefined, null, {}, { must_change_password: false }, { must_change_password: "true" }, "x", 1]) {
+    assert.equal(adminMustChangePassword(v), false);
+  }
 });

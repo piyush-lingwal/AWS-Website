@@ -20,11 +20,17 @@ function makeDeps(recipients: string[], overrides: Partial<NotifyDeps> = {}) {
       store.set(id, { ...row, id });
       return { id };
     },
-    bump: async (id, patch) => {
+    // Same semantics as bump_notification(): one atomic add, returns the new count.
+    bump: async (id, increment) => {
       const row = store.get(id);
-      if (!row) return false;
-      Object.assign(row, patch);
-      return true;
+      if (!row) return null;
+      row.group_count += increment;
+      return { group_count: row.group_count };
+    },
+    // Same guard as server.ts: only while the row still has this count.
+    setGroupText: async (id, groupCount, text) => {
+      const row = store.get(id);
+      if (row && row.group_count === groupCount) Object.assign(row, text);
     },
     deliver: async (rows) => {
       delivered.push(rows);
@@ -53,6 +59,41 @@ test("a grouped type folds repeats into one row and counts them", async () => {
   assert.equal(row.group_count, 5);
   assert.match(row.body, /uploaded 5 items/);
   assert.equal(delivered.length, 2);
+});
+
+test("concurrent grouped notifies keep every increment and the newest text", async () => {
+  const { deps, store } = makeDeps(["a"]);
+  const input = { type: "media_uploaded" as const, actorId: "m", params: { uploader: "Ravi", eventName: "Day" }, groupScope: "e1:m" };
+  await notify(deps, { ...input, increment: 1 });
+  // Hold back the first text write until the other request has written its
+  // text, so the older writer comes last.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  const write = deps.setGroupText;
+  let calls = 0;
+  deps.setGroupText = async (id, count, text) => {
+    if (calls++ === 0) {
+      await held;
+      return write(id, count, text);
+    }
+    await write(id, count, text);
+    release();
+  };
+  const results = await Promise.all([notify(deps, { ...input, increment: 2 }), notify(deps, { ...input, increment: 3 })]);
+  assert.deepEqual(results.map((r) => r.grouped), [1, 1]);
+  assert.equal(store.size, 1);
+  const row = [...store.values()][0];
+  assert.equal(row.group_count, 6);
+  assert.match(row.body, /uploaded 6 items/);
+});
+
+test("a group row that vanished is skipped without throwing", async () => {
+  const { deps, store, delivered } = makeDeps(["a"], { bump: async () => null });
+  await notify(deps, { type: "media_uploaded", actorId: "m", params: {}, groupScope: "e1:m" });
+  const res = await notify(deps, { type: "media_uploaded", actorId: "m", params: {}, groupScope: "e1:m" });
+  assert.equal(res.grouped, 0);
+  assert.equal(store.size, 1);
+  assert.equal(delivered.length, 1);
 });
 
 test("different scopes do not group", async () => {

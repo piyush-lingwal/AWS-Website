@@ -103,3 +103,10 @@ test("sanitizeMetadata does not mutate its input", () => {
   sanitizeMetadata(input);
   assert.deepEqual(input, { password: "p", name: "n" });
 });
+
+test("event.cover_change sentence names the event when known", () => {
+  assert.equal(AUDIT_ACTIONS["event.cover_change"].label, "Changed event cover");
+  assert.equal(AUDIT_ACTIONS["event.cover_change"].resourceType, "event");
+  assert.equal(describe("event.cover_change", { eventName: "Hack Day" }), "Changed the cover of “Hack Day”");
+  assert.equal(describe("event.cover_change", {}), "Changed an event cover");
+});

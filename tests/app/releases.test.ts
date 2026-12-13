@@ -4,8 +4,10 @@ import assert from "node:assert/strict";
 import {
   buildAppConfig,
   decideGate,
+  isRequestRevoked,
   isSessionRevoked,
   pickLatest,
+  type RevocationLookups,
   pickMinimumVersionCode,
   validateReleaseInput,
   type ReleaseRow,
@@ -57,6 +59,37 @@ test("isSessionRevoked: only the revoked session is rejected, a new sign-in is n
   assert.equal(isSessionRevoked(dev, null), true);
   assert.equal(isSessionRevoked({ revoked_at: null, auth_session_id: "s1" }, "s1"), false);
   assert.equal(isSessionRevoked(null, "s1"), false);
+});
+
+// Fake app_devices rows of one user, queried the way lib/app/gate.ts does.
+function lookups(devices: { installation_id: string; auth_session_id: string | null; revoked_at: string | null }[]): RevocationLookups {
+  return {
+    devicesForSession: async (sid) => devices.filter((d) => d.auth_session_id === sid && d.revoked_at !== null),
+    deviceForInstallation: async (iid) => devices.find((d) => d.installation_id === iid) ?? null,
+  };
+}
+
+test("isRequestRevoked: a revoked session is rejected without X-Installation-Id", async () => {
+  const db = lookups([{ installation_id: "i1", auth_session_id: "s1", revoked_at: "2026-01-01T00:00:00Z" }]);
+  assert.equal(await isRequestRevoked({ sessionId: "s1", installationId: null }, db), true);
+  // A made-up installation id does not help either.
+  assert.equal(await isRequestRevoked({ sessionId: "s1", installationId: "other" }, db), true);
+});
+
+test("isRequestRevoked: a fresh sign-in (different session id) on a revoked device is allowed", async () => {
+  const db = lookups([{ installation_id: "i1", auth_session_id: "s1", revoked_at: "2026-01-01T00:00:00Z" }]);
+  assert.equal(await isRequestRevoked({ sessionId: "s2", installationId: "i1" }, db), false);
+  assert.equal(await isRequestRevoked({ sessionId: "s2", installationId: null }, db), false);
+});
+
+test("isRequestRevoked: without a session id only the installation row decides", async () => {
+  const db = lookups([
+    { installation_id: "i1", auth_session_id: "s1", revoked_at: "2026-01-01T00:00:00Z" },
+    { installation_id: "i2", auth_session_id: "s2", revoked_at: null },
+  ]);
+  assert.equal(await isRequestRevoked({ sessionId: null, installationId: "i1" }, db), true);
+  assert.equal(await isRequestRevoked({ sessionId: null, installationId: "i2" }, db), false);
+  assert.equal(await isRequestRevoked({ sessionId: null, installationId: null }, db), false);
 });
 
 test("validateReleaseInput accepts a good release and trims it", () => {

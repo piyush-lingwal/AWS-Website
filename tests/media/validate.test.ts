@@ -107,3 +107,18 @@ test("complete request: rejects bad shapes, bad ids, and too many ids", () => {
   const many = Array.from({ length: 21 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
   assert.equal(validateCompleteRequest({ mediaIds: many }).ok, false);
 });
+
+test("replace defaults to false and is returned for covers", () => {
+  const plain = validateInitRequest({ eventId: EVENT, files: [jpg()] });
+  assert.equal(plain.ok && plain.value.replace, false);
+  const cover = validateInitRequest({ eventId: EVENT, purpose: "cover", replace: true, files: [jpg()] });
+  assert.equal(cover.ok && cover.value.replace, true);
+});
+
+test("replace must be a boolean and only applies to covers", () => {
+  const bad = validateInitRequest({ eventId: EVENT, purpose: "cover", replace: "yes", files: [jpg()] });
+  assert.equal(bad.ok, false);
+  const gallery = validateInitRequest({ eventId: EVENT, replace: true, files: [jpg()] });
+  assert.equal(gallery.ok, false);
+  if (!gallery.ok) assert.equal(gallery.error, "Only a cover can be replaced.");
+});
