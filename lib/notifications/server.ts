@@ -12,6 +12,8 @@
 //
 // Until the notifications / app_devices migrations are applied every call
 // logs a warning and does nothing, so the main operations keep working.
+// Until public.bump_notification() is applied, grouped counts use a
+// non-atomic read-then-write (with a warning) instead of failing.
 //
 // ============================================================
 import { Expo, type ExpoPushMessage } from "expo-server-sdk";
@@ -74,13 +76,33 @@ function notifyDeps(db: Db): NotifyDeps {
       }
       return { id: data.id as string };
     },
-    async bump(id, patch) {
+    async bump(id, increment) {
+      // Atomic: public.bump_notification() adds to group_count in one UPDATE.
+      const { data, error } = await db.rpc("bump_notification", { p_id: id, p_increment: increment });
+      if (!error) return typeof data === "number" ? { group_count: data } : null;
+      // PGRST202 / 42883: the function is not applied yet. Fall back to the old
+      // read-then-write (concurrent requests can undercount until it is applied).
+      if (error.code !== "PGRST202" && error.code !== "42883") throw error;
+      warn("bump_notification() is missing; apply its migration. Using a non-atomic count update.");
+      const { data: row, error: readErr } = await db.from("notifications").select("group_count").eq("id", id).maybeSingle();
+      if (readErr) throw readErr;
+      if (!row) return null;
+      const count = (row.group_count as number) + increment;
+      const { error: writeErr } = await db
+        .from("notifications")
+        .update({ group_count: count, read_at: null, updated_at: new Date().toISOString() })
+        .eq("id", id);
+      if (writeErr) throw writeErr;
+      return { group_count: count };
+    },
+    async setGroupText(id, groupCount, text) {
+      // The group_count guard keeps an older writer from replacing newer text.
       const { error } = await db
         .from("notifications")
-        .update({ ...patch, read_at: null, updated_at: new Date().toISOString() })
-        .eq("id", id);
+        .update({ title: text.title, body: text.body })
+        .eq("id", id)
+        .eq("group_count", groupCount);
       if (error) throw error;
-      return true;
     },
     warn,
   };

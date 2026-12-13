@@ -5,7 +5,10 @@
 //   - recipients come from the audience of the type; the ACTOR IS NEVER
 //     notified, even when they belong to the audience
 //   - groupable types collapse into one row per recipient per 10-minute
-//     window (group_key), whose count goes up and which becomes unread again
+//     window (group_key), whose count goes up and which becomes unread again.
+//     The database adds to the count (deps.bump), then the text is rewritten
+//     only while the row still has that count, so concurrent requests neither
+//     lose increments nor leave older text behind
 //   - NEVER throws: a failure is reported through deps.warn and the caller's
 //     main operation carries on
 //   - deps.deliver (push) is called once with every row that was created or
@@ -53,8 +56,10 @@ export interface NotifyDeps {
   listRecipients: (audience: NotificationAudience) => Promise<string[]>;
   findByGroupKey: (recipientId: string, groupKey: string) => Promise<{ id: string; group_count: number } | null>;
   insert: (row: NewNotification) => Promise<{ id: string } | null>;
-  /** Raise the count, rewrite the text and make the row unread again. */
-  bump: (id: string, patch: { title: string; body: string; group_count: number }) => Promise<boolean>;
+  /** Atomically add `increment` to the count and make the row unread again. Returns the new count; null when the row is gone. */
+  bump: (id: string, increment: number) => Promise<{ group_count: number } | null>;
+  /** Write the text for `groupCount`; does nothing when the row's count has moved on (a newer writer owns the text). */
+  setGroupText: (id: string, groupCount: number, text: { title: string; body: string }) => Promise<void>;
   /** Push delivery; optional. */
   deliver?: (rows: NotificationRow[]) => Promise<void>;
   warn?: (message: string, err?: unknown) => void;
@@ -77,6 +82,21 @@ export interface NotifyResult {
   grouped: number;
 }
 
+/** Fold `increment` into an existing group row. Returns the row to push, or null when the row is gone. */
+async function bumpGroup(
+  deps: NotifyDeps,
+  id: string,
+  recipientId: string,
+  input: NotifyInput,
+  increment: number
+): Promise<NotificationRow | null> {
+  const bumped = await deps.bump(id, increment);
+  if (!bumped) return null;
+  const built = buildNotification(input.type, input.params, bumped.group_count);
+  await deps.setGroupText(id, bumped.group_count, { title: built.title, body: built.body });
+  return { id, recipient_id: recipientId, type: input.type, ...built, group_count: bumped.group_count };
+}
+
 export async function notify(deps: NotifyDeps, input: NotifyInput): Promise<NotifyResult> {
   const result: NotifyResult = { recipients: 0, created: 0, grouped: 0 };
   try {
@@ -94,11 +114,10 @@ export async function notify(deps: NotifyDeps, input: NotifyInput): Promise<Noti
       try {
         const existing = groupKey ? await deps.findByGroupKey(recipientId, groupKey) : null;
         if (existing) {
-          const count = existing.group_count + increment;
-          const built = buildNotification(input.type, input.params, count);
-          if (await deps.bump(existing.id, { title: built.title, body: built.body, group_count: count })) {
+          const row = await bumpGroup(deps, existing.id, recipientId, input, increment);
+          if (row) {
             result.grouped++;
-            delivered.push({ id: existing.id, recipient_id: recipientId, type: input.type, ...built, group_count: count });
+            delivered.push(row);
           }
           continue;
         }
@@ -119,13 +138,10 @@ export async function notify(deps: NotifyDeps, input: NotifyInput): Promise<Noti
         } else if (groupKey) {
           // Lost a race on (recipient_id, group_key): fold into the row that won.
           const winner = await deps.findByGroupKey(recipientId, groupKey);
-          if (winner) {
-            const count = winner.group_count + increment;
-            const b = buildNotification(input.type, input.params, count);
-            if (await deps.bump(winner.id, { title: b.title, body: b.body, group_count: count })) {
-              result.grouped++;
-              delivered.push({ id: winner.id, recipient_id: recipientId, type: input.type, ...b, group_count: count });
-            }
+          const row = winner ? await bumpGroup(deps, winner.id, recipientId, input, increment) : null;
+          if (row) {
+            result.grouped++;
+            delivered.push(row);
           }
         }
       } catch (err) {
